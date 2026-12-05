@@ -1,5 +1,6 @@
 """Composition root : seul endroit où l'on instancie les adaptateurs concrets."""
 
+from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from etics.application.document_detectors import (
 from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
 from etics.application.llm_detector import LlmRagFewshotDetector
+from etics.application.ports.api_queries import ApiQueries, HealthProbe
 from etics.application.ports.detection_repository import DetectionRepository, SplitRepository
 from etics.application.ports.evaluation_repository import EvaluationRepository, WarehouseLoader
 from etics.application.ports.llm_client import LLMClient
@@ -25,6 +27,7 @@ from etics.application.ports.toxicity_detector import DocumentDetector
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
 from etics.application.use_cases.assign_splits import AssignSplits
 from etics.application.use_cases.browse_documents import BrowseDocuments
+from etics.application.use_cases.check_health import CheckHealth
 from etics.application.use_cases.compute_quality import ComputeQuality
 from etics.application.use_cases.detect_toxicity import DetectToxicity
 from etics.application.use_cases.evaluate_methods import EvaluateMethods
@@ -35,6 +38,8 @@ from etics.application.use_cases.inspect_document import InspectDocument
 from etics.application.use_cases.load_legal_reference import LoadLegalReference
 from etics.application.use_cases.load_warehouse import LoadWarehouse
 from etics.application.use_cases.preview_extraction import PreviewExtraction
+from etics.application.use_cases.query_documents import QueryDocuments
+from etics.application.use_cases.review_clause import ReviewClause
 from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.application.use_cases.train_document_classifier import TrainDocumentClassifier
@@ -56,6 +61,12 @@ from etics.infrastructure.llm.rate_limiter import TokenRateLimiter
 from etics.infrastructure.llm.stub_client import StubLLMClient
 from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog
 from etics.infrastructure.ml.embeddings_classifier import EmbeddingsDocumentClassifier
+from etics.infrastructure.persistence.api_queries import (
+    PostgresApiQueries,
+    PostgresHealthProbe,
+    UnconfiguredApiQueries,
+    UnconfiguredHealthProbe,
+)
 from etics.infrastructure.persistence.database import create_db_engine
 from etics.infrastructure.persistence.detection_repository import (
     PostgresDetectionRepository,
@@ -344,3 +355,38 @@ def build_load_warehouse(settings: Settings) -> LoadWarehouse:
     if engine:
         loader = PostgresWarehouseLoader(engine, settings.dwh_schema)
     return LoadWarehouse(loader=loader)
+
+
+@dataclass(frozen=True)
+class ApiServices:
+    """Cas d'usage exposés par l'API ; construits sans connexion (la base est jointe à l'appel)."""
+
+    documents: QueryDocuments
+    review: ReviewClause
+    evaluate: EvaluateMethods
+    upload: StoreUploadedDocument
+    analyze: AnalyzeUploadedDocument
+    health: CheckHealth
+
+
+def build_api_services(settings: Settings) -> ApiServices:
+    engine = _engine_or_none(settings)
+    queries: ApiQueries = PostgresApiQueries(engine) if engine else UnconfiguredApiQueries()
+    probe: HealthProbe = PostgresHealthProbe(engine) if engine else UnconfiguredHealthProbe()
+    policy = MaxLevelPolicy(settings.verdict_threshold_level)
+    return ApiServices(
+        documents=QueryDocuments(queries=queries, policy=policy),
+        review=ReviewClause(
+            queries=queries, toxicity=_build_toxicity_repository(settings), clock=SystemClock()
+        ),
+        evaluate=build_evaluate_methods(settings),
+        upload=build_store_uploaded_document(settings),
+        analyze=build_analyze_uploaded_document(settings),
+        health=CheckHealth(
+            probe=probe,
+            llm_backend=settings.llm_backend,
+            llm_model=settings.groq_model_detection,
+            llm_max_calls_per_run=settings.llm_max_calls_per_run,
+            llm_token_budget=settings.llm_token_budget,
+        ),
+    )

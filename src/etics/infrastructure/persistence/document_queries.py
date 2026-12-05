@@ -24,7 +24,7 @@ _CLAUSES = text(
     FROM clause WHERE document_id = :id ORDER BY position
     """
 )
-_CONTRACT = text(
+CONTRACT_QUERY = text(
     """
     SELECT employeur_nom, intitule_poste, date_debut, date_fin, essai_duree_jours,
         preavis_jours, duree_hebdo_h, forfait_jours, jours_conges, brut_ou_net,
@@ -55,7 +55,7 @@ _CONTRACT_KEYS = {
 }
 
 
-def _contract_fields(row: dict[str, Any]) -> dict[str, Any]:
+def contract_fields(row: dict[str, Any]) -> dict[str, Any]:
     """Valeurs JSON-compatibles : décimaux et dates deviennent des nombres et du texte."""
     fields: dict[str, Any] = {}
     for column, key in _CONTRACT_KEYS.items():
@@ -84,11 +84,11 @@ class PostgresDocumentQueries:
             if document is None:
                 return None
             clauses = connection.execute(_CLAUSES, params).mappings().all()
-            contract = connection.execute(_CONTRACT, params).mappings().first()
+            contract = connection.execute(CONTRACT_QUERY, params).mappings().first()
         return DocumentContext(
             document_id=document["document_id"],
             filename=document["filename"],
-            contract=_contract_fields(dict(contract)) if contract else None,
+            contract=contract_fields(dict(contract)) if contract else None,
             clauses=tuple(
                 ClauseView(c["clause_id"], c["position"], c["text"], c["title"], c["type_clause"])
                 for c in clauses

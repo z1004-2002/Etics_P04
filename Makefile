@@ -30,10 +30,10 @@ db-init:
 	$(PY) -m etics.infrastructure.persistence.database
 
 api:
-	@echo "TODO(M10): lancer l'API FastAPI" >&2; exit 1
+	$(BIN)/uvicorn --factory etics.interfaces.api.app:create_app --port 8001
 
 openapi:
-	@echo "TODO(M10): exporter docs/openapi.json" >&2; exit 1
+	$(PY) -m etics.interfaces.api.openapi
 
 ui:
 	$(BIN)/uvicorn --factory etics.interfaces.api.visual_app:create_visual_app --port 8080

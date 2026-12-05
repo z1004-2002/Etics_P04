@@ -29,3 +29,90 @@ class DocumentContext:
     filename: str
     contract: Mapping[str, Any] | None
     clauses: tuple[ClauseView, ...]
+
+
+@dataclass(frozen=True)
+class DocumentFilter:
+    """Filtres de la liste des documents ; `source` choisit la méthode du niveau affiché."""
+
+    split: str | None = None
+    contract_type: str | None = None
+    origin: str | None = None
+    source: str | None = None
+
+
+@dataclass(frozen=True)
+class DocumentSummary:
+    document_id: int
+    filename: str
+    contract_type: str | None
+    split: str | None
+    label_dataset: str | None
+    origin: str | None
+    max_level: int | None
+    completeness_pct: float | None
+
+
+@dataclass(frozen=True)
+class DocumentDetail:
+    """Document et champs structurés du contrat (avec citations dans `contract["details"]`)."""
+
+    document_id: int
+    filename: str
+    contract_type: str | None
+    origin: str | None
+    split: str | None
+    label_dataset: str | None
+    file_format: str
+    nb_pages: int | None
+    contract: Mapping[str, Any] | None
+
+
+@dataclass(frozen=True)
+class AssessmentView:
+    """Résultat d'une méthode (ou correction humaine) sur une clause, avec sa traçabilité."""
+
+    source: str
+    model: str
+    prompt_version: str
+    toxicity_type: str
+    level: int
+    justification: str
+    cited_sources: tuple[str, ...]
+    is_gold: bool
+    annotator: str | None
+
+
+@dataclass(frozen=True)
+class ClauseWithAssessments:
+    clause: ClauseView
+    assessments: tuple[AssessmentView, ...]
+
+
+@dataclass(frozen=True)
+class MethodVerdictRow:
+    """Agrégat d'une méthode sur un document, avant application de la politique de verdict."""
+
+    source: str
+    model: str
+    prompt_version: str
+    max_level: int
+    mean_level: float
+    nb_flagged: int
+    nb_clauses: int
+
+
+@dataclass(frozen=True)
+class MethodVerdict:
+    row: MethodVerdictRow
+    is_toxic: bool
+
+
+@dataclass(frozen=True)
+class HealthReport:
+    status: str
+    database: str
+    llm_backend: str
+    llm_model: str
+    llm_max_calls_per_run: int
+    llm_token_budget: int

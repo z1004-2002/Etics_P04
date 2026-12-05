@@ -49,13 +49,14 @@ class Settings(BaseSettings):
     fewshot_leak_similarity: float = 0.8
     evaluation_min_precision: float = 0.7
     dwh_schema: str = "dwh"
+    cors_origins: Annotated[list[str], NoDecode] = []
     embedding_model: str = "intfloat/multilingual-e5-base"
     data_dir: Path = Path("data")
     log_level: str = "INFO"
 
-    @field_validator("label_folders", mode="before")
+    @field_validator("label_folders", "cors_origins", mode="before")
     @classmethod
-    def _split_folders(cls, value: object) -> object:
+    def _split_list(cls, value: object) -> object:
         if isinstance(value, str):
             return [item.strip() for item in value.split(",") if item.strip()]
         return value

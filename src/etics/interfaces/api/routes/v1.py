@@ -1,0 +1,171 @@
+"""Routes `/api/v1` : minces, elles appellent uniquement les cas d'usage."""
+
+import threading
+from typing import Annotated, Any
+
+from fastapi import APIRouter, Query, Request
+
+from etics.application.errors import UploadRejectedError
+from etics.application.read_models import DocumentFilter
+from etics.container import ApiServices
+from etics.domain.value_objects import AssessmentSource, ContractType, Origin, Split
+from etics.interfaces.api import schemas
+from etics.interfaces.api.schemas import ErrorOut
+
+MAX_PAGE_SIZE = 200
+UPLOAD_MODES = ("reel", "simulation")
+_ERRORS: dict[int | str, dict[str, Any]] = {
+    404: {"model": ErrorOut},
+    422: {"model": ErrorOut},
+    503: {"model": ErrorOut},
+}
+
+
+def build_router(services: ApiServices) -> APIRouter:
+    router = APIRouter(prefix="/api/v1")
+    # Une analyse à la fois : le débit LLM et le plafond d'appels sont partagés.
+    analysis_lock = threading.Lock()
+
+    @router.get("/health", response_model=schemas.HealthOut, tags=["système"])
+    def health() -> schemas.HealthOut:
+        """État de l'API, de la base et des limites LLM configurées."""
+        return schemas.health_out(services.health.execute())
+
+    @router.get(
+        "/documents", response_model=schemas.DocumentPageOut, responses=_ERRORS, tags=["documents"]
+    )
+    def list_documents(  # noqa: PLR0917 (paramètres de requête)
+        split: Split | None = None,
+        type: ContractType | None = None,
+        origine: Origin | None = None,
+        source: Annotated[
+            AssessmentSource | None, Query(description="Méthode du niveau affiché")
+        ] = None,
+        limit: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = 50,
+        offset: Annotated[int, Query(ge=0)] = 0,
+    ) -> schemas.DocumentPageOut:
+        """Liste paginée des documents, filtrable par split, type de contrat et origine."""
+        filters = DocumentFilter(
+            split=split.value if split else None,
+            contract_type=type.value if type else None,
+            origin=origine.value if origine else None,
+            source=source.value if source else None,
+        )
+        items, total = services.documents.list_documents(filters, limit=limit, offset=offset)
+        return schemas.DocumentPageOut(
+            items=[
+                schemas.summary_out(item, services.documents.is_toxic(item.max_level))
+                for item in items
+            ],
+            total=total,
+            limit=limit,
+            offset=offset,
+        )
+
+    @router.get(
+        "/documents/{document_id}",
+        response_model=schemas.DocumentDetailOut,
+        responses=_ERRORS,
+        tags=["documents"],
+    )
+    def get_document(document_id: int) -> schemas.DocumentDetailOut:
+        """Document et champs structurés du contrat (valeurs normalisées, citations)."""
+        return schemas.detail_out(services.documents.get_document(document_id))
+
+    @router.get(
+        "/documents/{document_id}/clauses",
+        response_model=list[schemas.ClauseOut],
+        responses=_ERRORS,
+        tags=["documents"],
+    )
+    def get_clauses(
+        document_id: int,
+        source: Annotated[AssessmentSource | None, Query(description="Méthode choisie")] = None,
+    ) -> list[schemas.ClauseOut]:
+        """Clauses ordonnées (texte anonymisé) avec les résultats de la source choisie."""
+        clauses = services.documents.get_clauses(document_id, source.value if source else None)
+        return [schemas.clause_out(clause) for clause in clauses]
+
+    @router.get(
+        "/documents/{document_id}/verdict",
+        response_model=schemas.VerdictsOut,
+        responses=_ERRORS,
+        tags=["documents"],
+    )
+    def get_verdict(document_id: int) -> schemas.VerdictsOut:
+        """Verdict du document pour chaque méthode (seuil de verdict paramétré)."""
+        verdicts = services.documents.get_verdicts(document_id)
+        return schemas.VerdictsOut(
+            document_id=document_id, verdicts=[schemas.verdict_out(v) for v in verdicts]
+        )
+
+    @router.post(
+        "/clauses/{clause_id}/review",
+        response_model=schemas.ReviewOut,
+        responses=_ERRORS,
+        tags=["relecture"],
+    )
+    def review_clause(clause_id: int, body: schemas.ReviewIn) -> schemas.ReviewOut:
+        """Correction humaine facultative : nouvelle ligne `annotation`, jamais d'écrasement."""
+        assessment = services.review.execute(
+            clause_id,
+            toxicity_type=body.toxicity_type,
+            level=body.level,
+            comment=body.comment,
+            annotator=body.annotator,
+        )
+        return schemas.review_out(assessment)
+
+    @router.get(
+        "/metrics", response_model=schemas.MetricsOut, responses=_ERRORS, tags=["évaluation"]
+    )
+    def get_metrics(
+        split: Split,
+        confirm_test: Annotated[
+            bool, Query(description="Autorise la mesure unique sur `test`")
+        ] = False,
+    ) -> schemas.MetricsOut:
+        """Métriques au niveau document par méthode ; le seuil vient de `dev`."""
+        return schemas.metrics_out(services.evaluate.execute(split, confirm_test=confirm_test))
+
+    @router.post(
+        "/documents", response_model=schemas.UploadOut, responses=_ERRORS, tags=["documents"]
+    )
+    async def post_document(
+        request: Request,
+        filename: Annotated[str, Query(description="Nom du fichier déposé")],
+        mode: Annotated[str, Query(description="`reel` ou `simulation`")] = "reel",
+        analyze: Annotated[bool, Query(description="Analyser après l'enregistrement")] = True,
+    ) -> schemas.UploadOut:
+        """Import d'un fichier (corps brut) puis ingestion ; `mode=simulation` n'écrit rien."""
+        if mode not in UPLOAD_MODES:
+            raise UploadRejectedError(f"Mode inconnu : {mode} (attendu : reel ou simulation).")
+        declared = request.headers.get("content-length")
+        if declared and declared.isdigit() and int(declared) > services.upload.max_bytes:
+            raise UploadRejectedError("Fichier trop volumineux.")
+        content = await request.body()
+        return _store_and_analyze(
+            services, analysis_lock, filename=filename, content=content, mode=mode, analyze=analyze
+        )
+
+    return router
+
+
+def _store_and_analyze(
+    services: ApiServices,
+    lock: threading.Lock,
+    *,
+    filename: str,
+    content: bytes,
+    mode: str,
+    analyze: bool,
+) -> schemas.UploadOut:
+    result = services.upload.execute(filename, content, dry_run=mode == "simulation")
+    out = schemas.UploadOut(
+        status=result.status.value, filename=result.filename, sha256=result.sha256
+    )
+    if mode == "simulation" or not analyze:
+        return out
+    with lock:
+        out.analysis = schemas.analysis_out(services.analyze.execute(result.filename))
+    return out

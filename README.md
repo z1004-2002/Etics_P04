@@ -57,7 +57,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics train-classifier` | entraîne le classifieur de niveau 2 sur `train` uniquement | M8 |
 | `etics load-warehouse` | recharge l'entrepôt en étoile (schéma `dwh`) depuis la base | M9 |
 | `etics evaluate --split dev\|test [--confirm-test]` | métriques au niveau document, seuil choisi sur `dev` | M9 |
-| `make api`, `make openapi` | API HTTP | M10 |
+| `make api` | API HTTP FastAPI sur http://localhost:8001 (`/docs` = Swagger) | M10 |
+| `make openapi` | exporte le contrat dans `docs/openapi.json` | M10 |
 
 ## Avancement
 
@@ -73,7 +74,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M7 | référentiel juridique (parseur d'articles, Chroma, e5), `etics reference` | fait |
 | M8 | découpage provisoire, détection niveaux 1 à 3, `etics detect`, `etics train-classifier` | fait |
 | M9 | évaluation au niveau document, entrepôt, `etics evaluate`, `etics load-warehouse` | fait |
-| M10–M11 | API, documentation | à venir |
+| M10 | API HTTP `/api/v1` (documents, clauses, verdict, relecture, métriques, import) | fait |
+| M11 | documentation | à venir |
 
 ## Extraction et anonymisation (M4)
 
@@ -124,6 +126,23 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 - **Garde-fous** : refus si un document ou un groupe est dans deux splits, ou si un split n'a pas les deux classes ; `test` exige `--confirm-test`.
 - Les taux de clauses signalées par type de clause sont **descriptifs** : aucune justesse au niveau clause n'est calculée.
 - Dans l'entrepôt, `is_toxique_pred` signifie « au moins une clause non saine » (sans seuil) ; les métriques avec seuil viennent de `etics evaluate`.
+
+## API HTTP (M10)
+
+`make api` lance l'API sur http://localhost:8001 ; Swagger sur `/docs`, contrat dans `docs/openapi.json` (`make openapi`). Elle est distincte de l'aperçu visuel (`make ui`, port 8080).
+
+| Route | Rôle |
+|---|---|
+| `GET /api/v1/documents?split=&type=&origine=&source=&limit=&offset=` | liste paginée (niveau max et verdict prédit) |
+| `GET /api/v1/documents/{id}` | document et champs du contrat (citations dans `contract.details.citations`) |
+| `GET /api/v1/documents/{id}/clauses?source=` | clauses et résultats de la source choisie |
+| `GET /api/v1/documents/{id}/verdict` | verdict par méthode |
+| `POST /api/v1/clauses/{id}/review` | correction humaine facultative (`annotation`, `is_gold`), jamais d'écrasement |
+| `GET /api/v1/metrics?split=` | métriques au niveau document (`confirm_test=true` pour `test`) |
+| `POST /api/v1/documents?filename=&mode=reel\|simulation&analyze=true` | import (corps brut du fichier) puis ingestion |
+| `GET /api/v1/health` | base et limites LLM configurées |
+
+Erreurs : `{"error": {"code": "...", "message": "..."}}`. Les résultats portent `source`, `modele`, `prompt_version`. CORS : `CORS_ORIGINS` (vide = désactivé). `POST /chat` viendra avec M19.
 
 ## Ingestion d'un dossier (M6)
 

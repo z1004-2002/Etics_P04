@@ -29,7 +29,15 @@ from etics.application.dto import (
 )
 from etics.application.errors import ExtractionRejectedError, TextExtractionError
 from etics.application.evaluation import ClauseFlagStat, ScoredDocument, SplitMembership
-from etics.application.read_models import DocumentContext, DocumentRef
+from etics.application.read_models import (
+    ClauseWithAssessments,
+    DocumentContext,
+    DocumentDetail,
+    DocumentFilter,
+    DocumentRef,
+    DocumentSummary,
+    MethodVerdictRow,
+)
 from etics.domain.entities import LegalReference, ToxicityAssessment
 from etics.domain.services.splitting import SplitItem
 from etics.domain.value_objects import AssessmentSource, Split
@@ -358,3 +366,65 @@ class InMemoryEvaluationRepository:
 
     def clause_flag_stats(self, split: Split) -> list[ClauseFlagStat]:
         return self._stats
+
+
+class InMemoryApiQueries:
+    """Lectures de l'API en mémoire : filtres et pagination comme la version SQL."""
+
+    def __init__(
+        self,
+        summaries: Sequence[DocumentSummary] = (),
+        details: Sequence[DocumentDetail] = (),
+        clauses: Mapping[int, Sequence[ClauseWithAssessments]] | None = None,
+        verdicts: Mapping[int, Sequence[MethodVerdictRow]] | None = None,
+    ) -> None:
+        self._summaries = list(summaries)
+        self._details = {d.document_id: d for d in details}
+        self._clauses = {k: list(v) for k, v in (clauses or {}).items()}
+        self._verdicts = {k: list(v) for k, v in (verdicts or {}).items()}
+        self.last_filters: DocumentFilter | None = None
+
+    def list_documents(
+        self, filters: DocumentFilter, *, limit: int, offset: int
+    ) -> tuple[list[DocumentSummary], int]:
+        self.last_filters = filters
+        matching = [
+            s
+            for s in self._summaries
+            if filters.split in (None, s.split)
+            and filters.contract_type in (None, s.contract_type)
+            and filters.origin in (None, s.origin)
+        ]
+        return matching[offset : offset + limit], len(matching)
+
+    def get_document(self, document_id: int) -> DocumentDetail | None:
+        return self._details.get(document_id)
+
+    def list_clauses(
+        self, document_id: int, source: str | None
+    ) -> list[ClauseWithAssessments] | None:
+        if document_id not in self._details:
+            return None
+        return [
+            ClauseWithAssessments(
+                c.clause,
+                tuple(a for a in c.assessments if source in (None, a.source)),
+            )
+            for c in self._clauses.get(document_id, [])
+        ]
+
+    def list_verdict_rows(self, document_id: int) -> list[MethodVerdictRow] | None:
+        if document_id not in self._details:
+            return None
+        return self._verdicts.get(document_id, [])
+
+    def clause_exists(self, clause_id: int) -> bool:
+        return any(c.clause.clause_id == clause_id for cs in self._clauses.values() for c in cs)
+
+
+class FakeHealthProbe:
+    def __init__(self, status: str = "ok") -> None:
+        self._status = status
+
+    def database_status(self) -> str:
+        return self._status

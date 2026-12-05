@@ -44,7 +44,7 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 ## Commandes
 - Environnement : `python3 -m venv .venv` + pip (uv absent), versions figées dans `requirements-lock.txt`.
 - `make db-init` (M3) · `pytest -m integration` · `make install` · `make check` (ruff check, ruff format --check, mypy --strict, lint-imports, pytest `-m "not integration"`) · `make test` · `make lint` · `make format`.
-- Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
+- `make api` (port 8001) · `make openapi` (`docs/openapi.json`) · `make ui` (aperçu visuel, port 8080).
 
 ## État
-- M0 à M9 (détection, split provisoire 80/10/10, évaluation niveau document, entrepôt `dwh`) réalisés. Prochain module : M10 (API HTTP FastAPI).
+- M0 à M10 (détection, split provisoire 80/10/10, évaluation, entrepôt `dwh`, API `/api/v1`) réalisés. Prochain module : M11 (documentation).

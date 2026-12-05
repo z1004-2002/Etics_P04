@@ -22,6 +22,10 @@ class StoreUploadedDocument:
         self._allowed_extensions = {ext.lower() for ext in allowed_extensions}
         self._max_bytes = max_bytes
 
+    @property
+    def max_bytes(self) -> int:
+        return self._max_bytes
+
     def execute(self, filename: str, content: bytes, *, dry_run: bool = False) -> UploadResult:
         clean_name = self._clean_name(filename)
         self._check_content(content)

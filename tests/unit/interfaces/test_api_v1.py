@@ -1,0 +1,318 @@
+"""API `/api/v1` avec dépôts en mémoire (TestClient) : routes, erreurs uniformes, contrat."""
+
+from collections.abc import Iterator
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from etics.application.evaluation import MethodKey, ScoredDocument, SplitMembership
+from etics.application.read_models import (
+    AssessmentView,
+    ClauseView,
+    ClauseWithAssessments,
+    DocumentDetail,
+    DocumentSummary,
+    MethodVerdictRow,
+)
+from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
+from etics.application.use_cases.check_health import CheckHealth
+from etics.application.use_cases.evaluate_methods import EvaluateMethods
+from etics.application.use_cases.query_documents import QueryDocuments
+from etics.application.use_cases.review_clause import ReviewClause
+from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
+from etics.container import ApiServices
+from etics.domain.services.document_verdict import MaxLevelPolicy
+from etics.domain.value_objects import LabelDataset, Split
+from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
+from etics.interfaces.api.app import create_app
+from tests.fakes.fakes import (
+    FakeHealthProbe,
+    FixedClock,
+    InMemoryApiQueries,
+    InMemoryEvaluationRepository,
+    InMemoryToxicityRepository,
+)
+from tests.unit.application.test_ingest_folder import Setup
+
+ASSESSMENT = AssessmentView(
+    "regles", "", "", "toxique_juridiquement", 80, "Raison.", ("L1",), False, None
+)
+CLAUSE = ClauseWithAssessments(
+    ClauseView(7, 1, "Texte anonymisé", "Objet", "non_concurrence"), (ASSESSMENT,)
+)
+SUMMARIES = [
+    DocumentSummary(1, "a.pdf", "CDI", "dev", "toxique", "genere", 80, 75.0),
+    DocumentSummary(2, "b.pdf", "CDD", "train", "non_toxique", None, None, None),
+    DocumentSummary(3, "c.pdf", "CDI", "train", "non_toxique", None, 10, 50.0),
+]
+DETAIL = DocumentDetail(
+    1, "a.pdf", "CDI", "genere", "dev", "toxique", "pdf", 3, {"trial_period_days": 90}
+)
+
+
+@pytest.fixture
+def toxicity() -> InMemoryToxicityRepository:
+    return InMemoryToxicityRepository()
+
+
+@pytest.fixture
+def client(tmp_path: Path, toxicity: InMemoryToxicityRepository) -> Iterator[TestClient]:
+    queries = InMemoryApiQueries(
+        SUMMARIES,
+        [DETAIL],
+        {1: [CLAUSE]},
+        {1: [MethodVerdictRow("regles", "", "", 80, 45.0, 1, 2)]},
+    )
+    policy = MaxLevelPolicy(threshold=50)
+    memberships = [
+        SplitMembership(i * 10 + j, split, label)
+        for i, split in enumerate(Split)
+        for j, label in enumerate(LabelDataset)
+    ]
+    scores = [
+        ScoredDocument(10, LabelDataset.TOXIC, MethodKey("regles", "", ""), 90),
+        ScoredDocument(11, LabelDataset.NON_TOXIC, MethodKey("regles", "", ""), 10),
+    ]
+    services = ApiServices(
+        documents=QueryDocuments(queries=queries, policy=policy),
+        review=ReviewClause(
+            queries=queries,
+            toxicity=toxicity,
+            clock=FixedClock(datetime(2026, 5, 1, tzinfo=UTC)),
+        ),
+        evaluate=EvaluateMethods(
+            repository=InMemoryEvaluationRepository(memberships, {Split.DEV: scores}),
+            min_precision=0.7,
+        ),
+        upload=StoreUploadedDocument(
+            store=FileSystemRawDocumentStore(tmp_path), allowed_extensions=(".txt",), max_bytes=100
+        ),
+        analyze=AnalyzeUploadedDocument(ingest=Setup().folder, directory=tmp_path),
+        health=CheckHealth(
+            probe=FakeHealthProbe("ok"),
+            llm_backend="stub",
+            llm_model="m",
+            llm_max_calls_per_run=5,
+            llm_token_budget=50,
+        ),
+    )
+    yield TestClient(create_app(services))
+
+
+def test_health_reports_database_and_llm_limits(client: TestClient) -> None:
+    body = client.get("/api/v1/health").json()
+
+    assert body == {
+        "status": "ok",
+        "database": "ok",
+        "llm": {"backend": "stub", "model": "m", "max_calls_per_run": 5, "token_budget": 50},
+    }
+
+
+def test_documents_are_paginated_with_the_predicted_verdict(client: TestClient) -> None:
+    body = client.get("/api/v1/documents", params={"limit": 2}).json()
+
+    assert (body["total"], body["limit"], body["offset"]) == (3, 2, 0)
+    assert [(i["id"], i["predicted_toxic"]) for i in body["items"]] == [(1, True), (2, None)]
+
+
+def test_documents_can_be_filtered_by_split_type_and_origin(client: TestClient) -> None:
+    params = {"split": "train", "type": "CDI"}
+
+    items = client.get("/api/v1/documents", params=params).json()["items"]
+
+    assert [i["id"] for i in items] == [3]
+    assert items[0]["predicted_toxic"] is False
+
+
+def test_unknown_filter_value_is_a_uniform_validation_error(client: TestClient) -> None:
+    response = client.get("/api/v1/documents", params={"split": "tout"})
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation"
+
+
+def test_document_detail_exposes_the_structured_contract(client: TestClient) -> None:
+    body = client.get("/api/v1/documents/1").json()
+
+    assert body["contract"] == {"trial_period_days": 90}
+    assert body["label_dataset"] == "toxique"
+
+
+def test_clauses_carry_the_traceability_fields(client: TestClient) -> None:
+    clauses = client.get("/api/v1/documents/1/clauses", params={"source": "regles"}).json()
+
+    assessment = clauses[0]["assessments"][0]
+    assert clauses[0]["text"] == "Texte anonymisé"
+    assert {"source", "modele", "prompt_version"} <= set(assessment)
+    assert (assessment["level"], assessment["cited_sources"]) == (80, ["L1"])
+
+
+def test_clauses_of_another_source_have_no_assessment(client: TestClient) -> None:
+    clauses = client.get("/api/v1/documents/1/clauses", params={"source": "llm_zero"}).json()
+
+    assert clauses[0]["assessments"] == []
+
+
+def test_verdict_is_given_per_method(client: TestClient) -> None:
+    body = client.get("/api/v1/documents/1/verdict").json()
+
+    assert body["verdicts"][0]["source"] == "regles"
+    assert body["verdicts"][0]["is_toxic"] is True
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/v1/documents/9", "/api/v1/documents/9/clauses", "/api/v1/documents/9/verdict"]
+)
+def test_unknown_document_gives_the_uniform_404(client: TestClient, path: str) -> None:
+    response = client.get(path)
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+def test_review_stores_a_gold_annotation_and_returns_it(
+    client: TestClient, toxicity: InMemoryToxicityRepository
+) -> None:
+    body = {"toxicity_type": "saine", "level": 5, "comment": "Rien à signaler", "annotator": "Sam"}
+
+    response = client.post("/api/v1/clauses/7/review", json=body)
+
+    assert response.status_code == 200
+    assert response.json()["is_gold"] is True
+    assert (toxicity.saved[0].clause_id, toxicity.saved[0].is_gold) == (7, True)
+
+
+def test_review_of_an_unknown_clause_is_a_404(client: TestClient) -> None:
+    response = client.post("/api/v1/clauses/99/review", json={"toxicity_type": "saine", "level": 0})
+
+    assert response.status_code == 404
+
+
+@pytest.mark.parametrize("body", [{"toxicity_type": "saine", "level": 150}, {"level": 5}])
+def test_invalid_review_is_rejected(client: TestClient, body: dict[str, object]) -> None:
+    assert client.post("/api/v1/clauses/7/review", json=body).status_code == 422
+
+
+def test_metrics_are_given_at_document_level(client: TestClient) -> None:
+    body = client.get("/api/v1/metrics", params={"split": "dev"}).json()
+
+    method = body["methods"][0]
+    assert method["threshold"] == 90
+    assert (method["confusion"]["tp"], method["confusion"]["fp"]) == (1, 0)
+    assert method["roc_auc"] == 1.0
+
+
+def test_test_metrics_need_confirmation(client: TestClient) -> None:
+    response = client.get("/api/v1/metrics", params={"split": "test"})
+
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "evaluation_refused"
+
+
+def test_upload_simulation_checks_without_writing(client: TestClient, tmp_path: Path) -> None:
+    response = client.post(
+        "/api/v1/documents", params={"filename": "c.txt", "mode": "simulation"}, content=b"texte"
+    )
+
+    assert response.json()["status"] == "checked"
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_upload_then_analysis_returns_the_document_id(client: TestClient) -> None:
+    response = client.post("/api/v1/documents", params={"filename": "c.txt"}, content=b"contrat")
+
+    body = response.json()
+    assert (body["status"], body["analysis"]["status"]) == ("saved", "accepte")
+    assert body["analysis"]["document_id"] == 1
+
+
+def test_upload_without_analysis_only_stores_the_file(client: TestClient) -> None:
+    response = client.post(
+        "/api/v1/documents", params={"filename": "c.txt", "analyze": "false"}, content=b"contrat"
+    )
+
+    assert response.json()["analysis"] is None
+
+
+@pytest.mark.parametrize(
+    ("params", "content"),
+    [
+        ({"filename": "c.exe"}, b"x"),
+        ({"filename": "c.txt"}, b""),
+        ({"filename": "c.txt"}, b"x" * 101),
+        ({"filename": "c.txt", "mode": "autre"}, b"x"),
+    ],
+)
+def test_rejected_uploads_use_the_uniform_error(
+    client: TestClient, params: dict[str, str], content: bytes
+) -> None:
+    response = client.post("/api/v1/documents", params=params, content=content)
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "upload_rejected"
+
+
+def test_openapi_contract_lists_every_v1_route(client: TestClient) -> None:
+    paths = set(client.get("/openapi.json").json()["paths"])
+
+    assert paths == {
+        "/api/v1/health",
+        "/api/v1/documents",
+        "/api/v1/documents/{document_id}",
+        "/api/v1/documents/{document_id}/clauses",
+        "/api/v1/documents/{document_id}/verdict",
+        "/api/v1/clauses/{clause_id}/review",
+        "/api/v1/metrics",
+    }
+
+
+def test_unexpected_errors_are_hidden_behind_a_generic_500(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(*args: object, **kwargs: object) -> None:
+        raise RuntimeError("secret interne")
+
+    monkeypatch.setattr(InMemoryApiQueries, "get_document", boom)
+    safe_client = TestClient(client.app, raise_server_exceptions=False)
+
+    response = safe_client.get("/api/v1/documents/1")
+
+    assert response.status_code == 500
+    assert response.json() == {
+        "error": {"code": "internal", "message": "Erreur interne du serveur."}
+    }
+
+
+def test_cors_is_enabled_only_for_the_configured_origins(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:8080")
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("DATASET_DIR", str(tmp_path))
+    monkeypatch.setenv("LLM_BACKEND", "stub")
+    cors_client = TestClient(create_app())
+
+    allowed = cors_client.get("/api/v1/health", headers={"Origin": "http://localhost:8080"})
+    other = cors_client.get("/api/v1/health", headers={"Origin": "http://autre.example"})
+
+    assert allowed.headers["access-control-allow-origin"] == "http://localhost:8080"
+    assert "access-control-allow-origin" not in other.headers
+
+
+def test_without_database_url_data_routes_answer_503_and_health_is_degraded(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("DATASET_DIR", str(tmp_path))
+    monkeypatch.setenv("LLM_BACKEND", "stub")
+    bare = TestClient(create_app())
+
+    documents = bare.get("/api/v1/documents")
+    health = bare.get("/api/v1/health").json()
+
+    assert documents.status_code == 503
+    assert documents.json()["error"]["code"] == "configuration"
+    assert (health["status"], health["database"]) == ("degrade", "non_configuree")

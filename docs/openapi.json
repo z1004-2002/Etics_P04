@@ -1,0 +1,1565 @@
+{
+  "components": {
+    "schemas": {
+      "AnalysisOut": {
+        "properties": {
+          "document_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Document Id"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "warning": {
+            "title": "Warning",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "document_id",
+          "message",
+          "warning"
+        ],
+        "title": "AnalysisOut",
+        "type": "object"
+      },
+      "AssessmentOut": {
+        "properties": {
+          "annotator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotator"
+          },
+          "cited_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Sources",
+            "type": "array"
+          },
+          "is_gold": {
+            "title": "Is Gold",
+            "type": "boolean"
+          },
+          "justification": {
+            "title": "Justification",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "modele": {
+            "title": "Modele",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "toxicity_type": {
+            "title": "Toxicity Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "modele",
+          "prompt_version",
+          "toxicity_type",
+          "level",
+          "justification",
+          "cited_sources",
+          "is_gold",
+          "annotator"
+        ],
+        "title": "AssessmentOut",
+        "type": "object"
+      },
+      "AssessmentSource": {
+        "enum": [
+          "annotation",
+          "regles",
+          "embeddings_ml",
+          "llm_zero",
+          "llm_fewshot",
+          "llm_rag",
+          "llm_rag_fewshot"
+        ],
+        "title": "AssessmentSource",
+        "type": "string"
+      },
+      "ClauseOut": {
+        "properties": {
+          "assessments": {
+            "items": {
+              "$ref": "#/components/schemas/AssessmentOut"
+            },
+            "title": "Assessments",
+            "type": "array"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "title",
+          "type",
+          "text",
+          "assessments"
+        ],
+        "title": "ClauseOut",
+        "type": "object"
+      },
+      "ConfusionOut": {
+        "properties": {
+          "accuracy": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy"
+          },
+          "f1": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "F1"
+          },
+          "fn": {
+            "title": "Fn",
+            "type": "integer"
+          },
+          "fp": {
+            "title": "Fp",
+            "type": "integer"
+          },
+          "precision": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Precision"
+          },
+          "recall": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recall"
+          },
+          "tn": {
+            "title": "Tn",
+            "type": "integer"
+          },
+          "tp": {
+            "title": "Tp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tp",
+          "fp",
+          "fn",
+          "tn",
+          "precision",
+          "recall",
+          "f1",
+          "accuracy"
+        ],
+        "title": "ConfusionOut",
+        "type": "object"
+      },
+      "ContractType": {
+        "enum": [
+          "CDI",
+          "CDD",
+          "stage",
+          "alternance",
+          "temps_partiel"
+        ],
+        "title": "ContractType",
+        "type": "string"
+      },
+      "DocumentDetailOut": {
+        "properties": {
+          "contract": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Champs du contrat ; les citations sont dans `contract.details.citations`.",
+            "title": "Contract"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "file_format": {
+            "title": "File Format",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label_dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Dataset"
+          },
+          "nb_pages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Pages"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "contract_type",
+          "origin",
+          "split",
+          "label_dataset",
+          "file_format",
+          "nb_pages",
+          "contract"
+        ],
+        "title": "DocumentDetailOut",
+        "type": "object"
+      },
+      "DocumentPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DocumentSummaryOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "DocumentPageOut",
+        "type": "object"
+      },
+      "DocumentSummaryOut": {
+        "properties": {
+          "completeness_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completeness Pct"
+          },
+          "contract_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contract Type"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label_dataset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Étiquette de dossier (jamais de clause).",
+            "title": "Label Dataset"
+          },
+          "max_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Niveau maximum des clauses, 0-100.",
+            "title": "Max Level"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Origin"
+          },
+          "predicted_toxic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Verdict prédit ; `null` sans détection.",
+            "title": "Predicted Toxic"
+          },
+          "split": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split"
+          }
+        },
+        "required": [
+          "id",
+          "filename",
+          "contract_type",
+          "split",
+          "label_dataset",
+          "origin",
+          "max_level",
+          "predicted_toxic",
+          "completeness_pct"
+        ],
+        "title": "DocumentSummaryOut",
+        "type": "object"
+      },
+      "ErrorBody": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorBody",
+        "type": "object"
+      },
+      "ErrorOut": {
+        "description": "Format d'erreur uniforme de l'API.",
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/ErrorBody"
+          }
+        },
+        "required": [
+          "error"
+        ],
+        "title": "ErrorOut",
+        "type": "object"
+      },
+      "GroupMetricsOut": {
+        "properties": {
+          "confusion": {
+            "$ref": "#/components/schemas/ConfusionOut"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "confusion"
+        ],
+        "title": "GroupMetricsOut",
+        "type": "object"
+      },
+      "HealthOut": {
+        "properties": {
+          "database": {
+            "title": "Database",
+            "type": "string"
+          },
+          "llm": {
+            "$ref": "#/components/schemas/LlmHealthOut"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "database",
+          "llm"
+        ],
+        "title": "HealthOut",
+        "type": "object"
+      },
+      "LlmHealthOut": {
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "max_calls_per_run": {
+            "title": "Max Calls Per Run",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "token_budget": {
+            "title": "Token Budget",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "backend",
+          "model",
+          "max_calls_per_run",
+          "token_budget"
+        ],
+        "title": "LlmHealthOut",
+        "type": "object"
+      },
+      "MethodMetricsOut": {
+        "properties": {
+          "by_contract_type": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMetricsOut"
+            },
+            "title": "By Contract Type",
+            "type": "array"
+          },
+          "by_origin": {
+            "items": {
+              "$ref": "#/components/schemas/GroupMetricsOut"
+            },
+            "title": "By Origin",
+            "type": "array"
+          },
+          "confusion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfusionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "documents_in_split": {
+            "title": "Documents In Split",
+            "type": "integer"
+          },
+          "documents_scored": {
+            "title": "Documents Scored",
+            "type": "integer"
+          },
+          "modele": {
+            "title": "Modele",
+            "type": "string"
+          },
+          "pr_auc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pr Auc"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "roc_auc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roc Auc"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seuil choisi sur `dev`, appliqué tel quel.",
+            "title": "Threshold"
+          }
+        },
+        "required": [
+          "source",
+          "modele",
+          "prompt_version",
+          "documents_scored",
+          "documents_in_split",
+          "threshold",
+          "confusion",
+          "roc_auc",
+          "pr_auc",
+          "by_origin",
+          "by_contract_type"
+        ],
+        "title": "MethodMetricsOut",
+        "type": "object"
+      },
+      "MetricsOut": {
+        "properties": {
+          "methods": {
+            "items": {
+              "$ref": "#/components/schemas/MethodMetricsOut"
+            },
+            "title": "Methods",
+            "type": "array"
+          },
+          "min_precision": {
+            "title": "Min Precision",
+            "type": "number"
+          },
+          "split": {
+            "title": "Split",
+            "type": "string"
+          }
+        },
+        "required": [
+          "split",
+          "min_precision",
+          "methods"
+        ],
+        "title": "MetricsOut",
+        "type": "object"
+      },
+      "Origin": {
+        "enum": [
+          "reel",
+          "modele",
+          "genere"
+        ],
+        "title": "Origin",
+        "type": "string"
+      },
+      "ReviewIn": {
+        "properties": {
+          "annotator": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotator"
+          },
+          "comment": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Comment",
+            "type": "string"
+          },
+          "level": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Level",
+            "type": "integer"
+          },
+          "toxicity_type": {
+            "$ref": "#/components/schemas/ToxicityType"
+          }
+        },
+        "required": [
+          "toxicity_type",
+          "level"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
+      "ReviewOut": {
+        "properties": {
+          "annotator": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotator"
+          },
+          "cited_sources": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cited Sources",
+            "type": "array"
+          },
+          "clause_id": {
+            "title": "Clause Id",
+            "type": "integer"
+          },
+          "is_gold": {
+            "title": "Is Gold",
+            "type": "boolean"
+          },
+          "justification": {
+            "title": "Justification",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "modele": {
+            "title": "Modele",
+            "type": "string"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "toxicity_type": {
+            "title": "Toxicity Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "modele",
+          "prompt_version",
+          "toxicity_type",
+          "level",
+          "justification",
+          "cited_sources",
+          "is_gold",
+          "annotator",
+          "clause_id"
+        ],
+        "title": "ReviewOut",
+        "type": "object"
+      },
+      "Split": {
+        "enum": [
+          "train",
+          "dev",
+          "test"
+        ],
+        "title": "Split",
+        "type": "string"
+      },
+      "ToxicityType": {
+        "enum": [
+          "saine",
+          "toxique_moralement",
+          "toxique_juridiquement"
+        ],
+        "title": "ToxicityType",
+        "type": "string"
+      },
+      "UploadOut": {
+        "properties": {
+          "analysis": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalysisOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "filename",
+          "sha256"
+        ],
+        "title": "UploadOut",
+        "type": "object"
+      },
+      "VerdictOut": {
+        "properties": {
+          "is_toxic": {
+            "title": "Is Toxic",
+            "type": "boolean"
+          },
+          "max_level": {
+            "title": "Max Level",
+            "type": "integer"
+          },
+          "mean_level": {
+            "title": "Mean Level",
+            "type": "number"
+          },
+          "modele": {
+            "title": "Modele",
+            "type": "string"
+          },
+          "nb_clauses": {
+            "title": "Nb Clauses",
+            "type": "integer"
+          },
+          "nb_flagged": {
+            "title": "Nb Flagged",
+            "type": "integer"
+          },
+          "prompt_version": {
+            "title": "Prompt Version",
+            "type": "string"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "modele",
+          "prompt_version",
+          "max_level",
+          "mean_level",
+          "nb_flagged",
+          "nb_clauses",
+          "is_toxic"
+        ],
+        "title": "VerdictOut",
+        "type": "object"
+      },
+      "VerdictsOut": {
+        "properties": {
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "verdicts": {
+            "items": {
+              "$ref": "#/components/schemas/VerdictOut"
+            },
+            "title": "Verdicts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "document_id",
+          "verdicts"
+        ],
+        "title": "VerdictsOut",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Contrats de travail → données structurées → clauses toxiques. Schémas stables sous `/api/v1` ; textes anonymisés ; vérité terrain = dossier.",
+    "title": "ETICS API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/v1/clauses/{clause_id}/review": {
+      "post": {
+        "description": "Correction humaine facultative : nouvelle ligne `annotation`, jamais d'écrasement.",
+        "operationId": "review_clause_api_v1_clauses__clause_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clause_id",
+            "required": true,
+            "schema": {
+              "title": "Clause Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Review Clause",
+        "tags": [
+          "relecture"
+        ]
+      }
+    },
+    "/api/v1/documents": {
+      "get": {
+        "description": "Liste paginée des documents, filtrable par split, type de contrat et origine.",
+        "operationId": "list_documents_api_v1_documents_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Split"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ContractType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Origin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origine"
+            }
+          },
+          {
+            "description": "Méthode du niveau affiché",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssessmentSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Méthode du niveau affiché",
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Documents",
+        "tags": [
+          "documents"
+        ]
+      },
+      "post": {
+        "description": "Import d'un fichier (corps brut) puis ingestion ; `mode=simulation` n'écrit rien.",
+        "operationId": "post_document_api_v1_documents_post",
+        "parameters": [
+          {
+            "description": "Nom du fichier déposé",
+            "in": "query",
+            "name": "filename",
+            "required": true,
+            "schema": {
+              "description": "Nom du fichier déposé",
+              "title": "Filename",
+              "type": "string"
+            }
+          },
+          {
+            "description": "`reel` ou `simulation`",
+            "in": "query",
+            "name": "mode",
+            "required": false,
+            "schema": {
+              "default": "reel",
+              "description": "`reel` ou `simulation`",
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Analyser après l'enregistrement",
+            "in": "query",
+            "name": "analyze",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Analyser après l'enregistrement",
+              "title": "Analyze",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Post Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}": {
+      "get": {
+        "description": "Document et champs structurés du contrat (valeurs normalisées, citations).",
+        "operationId": "get_document_api_v1_documents__document_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/clauses": {
+      "get": {
+        "description": "Clauses ordonnées (texte anonymisé) avec les résultats de la source choisie.",
+        "operationId": "get_clauses_api_v1_documents__document_id__clauses_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Méthode choisie",
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssessmentSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Méthode choisie",
+              "title": "Source"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClauseOut"
+                  },
+                  "title": "Response Get Clauses Api V1 Documents  Document Id  Clauses Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Clauses",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/{document_id}/verdict": {
+      "get": {
+        "description": "Verdict du document pour chaque méthode (seuil de verdict paramétré).",
+        "operationId": "get_verdict_api_v1_documents__document_id__verdict_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "title": "Document Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerdictsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Verdict",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/health": {
+      "get": {
+        "description": "État de l'API, de la base et des limites LLM configurées.",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health",
+        "tags": [
+          "système"
+        ]
+      }
+    },
+    "/api/v1/metrics": {
+      "get": {
+        "description": "Métriques au niveau document par méthode ; le seuil vient de `dev`.",
+        "operationId": "get_metrics_api_v1_metrics_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "split",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/Split"
+            }
+          },
+          {
+            "description": "Autorise la mesure unique sur `test`",
+            "in": "query",
+            "name": "confirm_test",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Autorise la mesure unique sur `test`",
+              "title": "Confirm Test",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Get Metrics",
+        "tags": [
+          "évaluation"
+        ]
+      }
+    }
+  }
+}
