@@ -1,0 +1,48 @@
+# ETICS — mémoire du projet
+
+Contrats de travail non structurés (PDF, DOCX, TXT) → données structurées → détection de clauses toxiques.
+Cahier des charges complet (modules M0–M19, annexes A–C) : [docs/cahier_des_charges.md](docs/cahier_des_charges.md). **Il fait foi** ; ce fichier n'en est que le résumé opérationnel.
+
+## Boucle de travail (un module à la fois)
+Plan (≤ 3 questions) → réalisation du seul module en cours → `make check` vert → bilan avec « Comment tester à la main » → **STOP, attendre le « go »** → un commit Conventional Commits **après** le « go ».
+Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14, M15, M16, M19, M18, M17.
+
+## Architecture (Clean Architecture, `src/etics/`)
+`domain` ← `application` ← `infrastructure` / `interfaces`. Les imports pointent vers l'intérieur.
+- `domain` : bibliothèque standard uniquement (ni pydantic, ni SQLAlchemy, ni groq…).
+- `application` : cas d'usage, ports (`typing.Protocol`), DTO (pydantic autorisé, sans E/S).
+- `infrastructure` : adaptateurs (PostgreSQL, fichiers, Groq, Chroma, scikit-learn).
+- `interfaces` : CLI Typer, API FastAPI ; n'importent l'infrastructure que via `container.py`.
+- `container.py` : seul endroit qui instancie des adaptateurs concrets (injection par constructeur).
+- Appliqué par import-linter (`pyproject.toml`) ; `lint-imports` fait partie de `make check`.
+- Le front (`frontend/`) est hors `src/etics` et ne parle qu'à l'API.
+
+## Conventions
+- Identifiants en anglais ; textes utilisateur et prompts en français ; tables SQL en français (traduction uniquement dans `infrastructure/persistence`).
+- Typage complet (`mypy --strict`), objets-valeurs `@dataclass(frozen=True)`, fonctions courtes (≤ 3 params positionnels), pas de `print` (module `logging`), erreurs métier = sous-classes de `EticsError`, aucune exception avalée.
+- Absence d'information = `None` + statut explicite, jamais une valeur devinée.
+- Tests : AAA, un comportement par test ; faux adaptateurs dans `tests/fakes/` ; **aucun test automatique n'appelle un vrai LLM** ; tests réels marqués `integration`.
+- Docstrings courtes en français sur l'API publique ; commentaires pour le « pourquoi ».
+
+## Règles permanentes (à ne jamais enfreindre)
+- Aucun seuil légal / SMIC / clé / URL en dur : tout vient d'une donnée de référence ou d'un paramètre ; sinon `TODO`.
+- Le LLM n'écrit jamais le texte d'une clause, ne calcule rien, ne décide d'aucun statut de chiffrage.
+- Anonymisation (M4) avant tout envoi à Groq, journal ou API ; identité du salarié jamais stockée.
+- Vérité terrain = **étiquette de document** (dossier `toxique` / `non_toxique`), jamais une étiquette de clause ; aucune métrique de justesse au niveau clause.
+- Splits par document, stratifiés, groupés par quasi-doublons ; jamais de few-shot issu de `dev`/`test`.
+- Sobriété LLM : un appel par document, `--dry-run`, cache, plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`.
+- `data/`, `.env` et tout contrat réel : ignorés par git, jamais copiés dans `tests/` (fixtures synthétiques).
+- Aucune dépendance ajoutée sans justification en une phrase.
+
+## Disposition des données (écart assumé avec le cahier des charges)
+- `dataset/toxique/` et `dataset/non_toxique/` : contrats (réels possibles), **ignorés par git** ; le nom du dossier parent donne `label_dataset` (`LABEL_FOLDERS`). Variable : `DATASET_DIR=dataset` (remplace `data/raw`).
+- `legal/` : PDF du Code du travail pour M7/M14 (`LEGAL_PDF_DIR=legal`, remplace `data/legal`), contenu ignoré par git.
+- `data/` : uniquement les artefacts générés (`processed/`, `chroma/`, `llm_cache/`).
+
+## Commandes
+- Environnement : `python3 -m venv .venv` + pip (uv absent), versions figées dans `requirements-lock.txt`.
+- `make install` · `make check` (ruff check, ruff format --check, mypy --strict, lint-imports, pytest `-m "not integration"`) · `make test` · `make lint` · `make format`.
+- Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
+
+## État
+- M0 réalisé (socle). Prochain module : M1 (domaine).

@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Secrets
+.env
+
+# Données (réelles possibles) : jamais commitées
+data/*
+!data/.gitkeep
+dataset/**/*
+!dataset/**/.gitkeep
+!dataset/.gitkeep
+legal/*
+!legal/.gitkeep
+
+# Front : artefacts générés
+node_modules/
+frontend/app/dist/
