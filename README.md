@@ -69,7 +69,12 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics extraction accuracy <csv>` | exactitude par champ sur les lignes vérifiées | M12 |
 | `etics reference load [--folder] [--version-date]` | analyse les PDF du Code du travail (`legal/`), enregistre et indexe les articles | M7 |
 | `etics reference search "<texte>" [--limit]` | recherche sémantique dans les articles indexés | M7 |
-| `etics dataset split [--seed]` | découpage provisoire 80/10/10 par document, stratifié par dossier | M8 |
+| `etics dataset split [--seed]` | découpage 80/10/10 par document, stratifié par dossier, groupé par quasi-doublons (refusé si un groupe fuit) | M8, M13 |
+| `etics dataset report` | documents par classe, origine, type de contrat ; alerte bloquante si un groupe est dans les deux dossiers | M13 |
+| `etics dataset dedupe` | détecte les quasi-doublons, écrit `group_id` ; code retour 1 si un groupe fuit entre dossiers | M13 |
+| `etics dataset shortcuts` | classifieur de référence (longueur, origine, type) : alerte si le dossier se devine sans lire le contrat | M13 |
+| `etics review export [--n 50] [--seed] [--output] [--force]` | exporte des clauses signalées à relire (CSV, sans étiquette de dossier) | M13 |
+| `etics review import <csv> [--annotator]` | réimporte les corrections (`annotation`, `is_gold`), sans écrasement | M13 |
 | `etics detect --method … --split … [--dry-run] [--max-clauses N]` | détection (règles, embeddings, LLM) sur un seul split | M8 |
 | `etics train-classifier` | entraîne le classifieur de niveau 2 sur `train` uniquement | M8 |
 | `etics load-warehouse` | recharge l'entrepôt en étoile (schéma `dwh`) depuis la base | M9 |
@@ -93,7 +98,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M9 | évaluation au niveau document, entrepôt, `etics evaluate`, `etics load-warehouse` | fait |
 | M10 | API HTTP `/api/v1` (documents, clauses, verdict, relecture, métriques, import) | fait |
 | M11 | documentation (README, `docs/api.md`, ADR) | fait |
-| M12 | calibrage de l'extraction : rapport qualité agrégé, feuille de vérification manuelle, exactitude par champ | en cours |
+| M12 | calibrage de l'extraction : rapport qualité agrégé, feuille de vérification manuelle, exactitude par champ | fait (prompt v2 après première mesure) |
+| M13 | étiquettes, quasi-doublons, découpage groupé, contrôle de raccourcis, relecture facultative | fait |
 
 ## Extraction et anonymisation (M4)
 
@@ -122,9 +128,9 @@ Le parseur repère chaque article par son numéro (`L1221-1`, `R1234-2`, `D3141-
 
 ## Détection (M8)
 
-Ordre : `etics ingest dataset` → `etics dataset split` → `etics detect` / `etics train-classifier`.
+Ordre : `etics ingest dataset` → `etics dataset report` → `etics dataset dedupe` → `etics dataset shortcuts` → `etics dataset split` → `etics detect` / `etics train-classifier`.
 
-- **Split provisoire** : 80 % train, 10 % dev, 10 % test (`SPLIT_TRAIN_PCT`, `SPLIT_DEV_PCT`, `SPLIT_TEST_PCT`, graine `SPLIT_SEED`), par document, stratifié par dossier, un groupe de quasi-doublons restant dans un seul jeu. Les quasi-doublons ne sont pas encore détectés (`group_id` vide) : M13 remplacera ce découpage. Les ajouts de documents changent le découpage si on le relance : ne le relancer qu'avant d'entraîner ou d'évaluer.
+- **Split** : 80 % train, 10 % dev, 10 % test (`SPLIT_TRAIN_PCT`, `SPLIT_DEV_PCT`, `SPLIT_TEST_PCT`, graine `SPLIT_SEED`), par document, stratifié par dossier, un groupe de quasi-doublons restant dans un seul jeu (voir « Contrôle du jeu de données »). Les ajouts de documents changent le découpage si on le relance : ne le relancer qu'avant d'entraîner ou d'évaluer.
 - **Niveau 1, `--method rules`** : règles de `config/detection.yaml`. Aucun seuil légal n'y figure : une valeur `null` désactive la règle (avertissement). Renseigner `max_days` (période d'essai) et `max_months` (non-concurrence) avec leur source pour les activer.
 - **Niveau 2, `--method embeddings`** : e5 des clauses, moyenne + maximum, régression logistique par document, étiquette = dossier, `train` seulement, graine fixée. `etics train-classifier` écrit le modèle dans `CLASSIFIER_MODEL_PATH`. Le score du document est reporté sur chacune de ses clauses.
 - **Niveau 3, `--method llm_zero|llm_fewshot|llm_rag|llm_rag_fewshot`** : un appel par clause (`--max-clauses` pour plafonner, `--dry-run` pour estimer), modèle `GROQ_MODEL_DETECTION`, cache disque, plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`. Les exemples viennent de `prompts/fewshot_examples.yaml` (12 synthétiques, à relire par l'équipe) ; si l'un ressemble à une clause `dev`/`test`, la commande refuse de démarrer. Les articles cités doivent figurer parmi ceux fournis (RAG), sinon la clause est rejetée et signalée.
@@ -176,6 +182,13 @@ etics extraction accuracy data/verification/echantillon.csv
 ```
 
 Les nombres sont comparés par valeur (35 = 35,0), les textes sans tenir compte de la casse ni des espaces, les dates au format `AAAA-MM-JJ`. Les lignes sans `true_value` sont comptées « non vérifiées » et exclues de l'exactitude. Le CSV contient du texte issu du contrat anonymisé : il reste dans `data/` (ignoré par git). Les mentions obligatoires par type de contrat restent à renseigner par l'équipe dans `config/quality.yaml`.
+
+## Contrôle du jeu de données (M13)
+
+- `etics dataset report` : effectifs par classe, origine et type de contrat. `origine` n'est renseignée nulle part à l'ingestion : tant qu'elle est vide, la ventilation par origine et le contrôle de raccourcis n'en tiennent pas compte (signalé).
+- `etics dataset dedupe` : similarité de Jaccard sur des n-grammes de mots du texte nettoyé (`NEAR_DUPLICATE_NGRAM`, défaut 3 ; `NEAR_DUPLICATE_THRESHOLD`, défaut 0,8). **Ces défauts ne sont pas calibrés** : regarder les groupes affichés et ajuster. Les groupes sont les composantes connexes ; `group_id` est recalculé à chaque exécution. Un groupe présent dans les deux dossiers est **bloquant** : la commande sort en erreur et `etics dataset split` refuse de s'exécuter jusqu'à correction du rangement.
+- `etics dataset shortcuts` : régression logistique sur longueur, origine et type de contrat seulement, validation croisée groupée. Au-delà de `SHORTCUT_MAX_ACCURACY` (défaut 0,75, à calibrer), alerte : le dossier se devine sans lire le contrat.
+- Relecture facultative : `etics review export --n 50` écrit `data/review/relecture.csv` (clauses signalées par une méthode et pas encore relues, texte anonymisé, **sans étiquette de dossier** pour ne pas orienter le relecteur) ; renseigner `review_type` (`saine`, `toxique_moralement`, `toxique_juridiquement`), `review_level` (0–100) et éventuellement `annotator`, puis `etics review import`. Chaque correction est une nouvelle ligne `annotation` (`is_gold`), jamais un écrasement ; les lignes invalides sont listées et la commande sort en erreur. C'est une relecture ponctuelle, pas une vérité terrain complète.
 
 ## Ingestion d'un dossier (M6)
 

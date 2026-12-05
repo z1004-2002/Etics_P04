@@ -2,12 +2,14 @@
 
 import dataclasses
 import json
+from collections.abc import Mapping
 from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
+from etics.application.dataset import DatasetReport, DedupeReport, ShortcutReport
 from etics.application.dto import (
     ContractExtraction,
     DetectionReport,
@@ -29,9 +31,14 @@ from etics.application.legal import LegalLoadReport
 from etics.application.quality_summary import QualitySummary, summarize_quality
 from etics.container import (
     DetectionMethod,
+    build_analyze_dataset,
     build_assign_splits,
+    build_check_shortcuts,
     build_detect_toxicity,
     build_evaluate_methods,
+    build_export_review,
+    build_group_near_duplicates,
+    build_import_review,
     build_ingest_folder,
     build_inspect_document,
     build_load_legal_reference,
@@ -52,8 +59,11 @@ app = typer.Typer(help="ETICS : contrats de travail → données structurées �
 reference_app = typer.Typer(help="Référentiel juridique (Code du travail) et recherche.")
 app.add_typer(reference_app, name="reference")
 
-dataset_app = typer.Typer(help="Jeu de données : découpage train/dev/test.")
+dataset_app = typer.Typer(help="Jeu de données : contrôle des étiquettes, doublons, découpage.")
 app.add_typer(dataset_app, name="dataset")
+
+review_app = typer.Typer(help="Relecture manuelle facultative de clauses signalées.")
+app.add_typer(review_app, name="review")
 
 extraction_app = typer.Typer(help="Vérification manuelle de l'extraction (calibrage M12).")
 app.add_typer(extraction_app, name="extraction")
@@ -223,11 +233,101 @@ def _format_legal_report(report: LegalLoadReport) -> str:
     return "\n".join(lines)
 
 
+@dataset_app.command("report")
+def dataset_report() -> None:
+    """Équilibre des classes (par origine, type de contrat) ; alerte si un groupe fuit."""
+    try:
+        report = build_analyze_dataset(load_settings()).execute()
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_dataset_report(report))
+    if report.mixed_groups:
+        raise typer.Exit(code=1)
+
+
+def _format_crosstab(title: str, table: Mapping[str, Mapping[str, int]]) -> list[str]:
+    lines = [f"{title} :"]
+    for key, counts in table.items():
+        lines.append(f"  {key:<16} " + ", ".join(f"{k}={v}" for k, v in sorted(counts.items())))
+    return lines
+
+
+def _format_mixed_groups(groups: Mapping[str, tuple[int, ...]]) -> list[str]:
+    return [
+        f"✗ BLOQUANT : groupe {key} présent dans les deux dossiers (documents {ids})"
+        for key, ids in groups.items()
+    ]
+
+
+def _format_dataset_report(report: DatasetReport) -> str:
+    labels = ", ".join(f"{k}={v}" for k, v in sorted(report.by_label.items()))
+    lines = [f"{report.total} document(s) : {labels}"]
+    lines += _format_crosstab("Origine", report.by_origin)
+    lines += _format_crosstab("Type de contrat", report.by_contract_type)
+    lines.append(f"{report.grouped_documents} document(s) dans un groupe de quasi-doublons")
+    lines += _format_mixed_groups(report.mixed_groups)
+    if "inconnu" in report.by_origin:
+        lines.append(
+            "! origine inconnue pour certains documents : ventilation par origine partielle"
+        )
+    return "\n".join(lines)
+
+
+@dataset_app.command("dedupe")
+def dataset_dedupe() -> None:
+    """Détecte les quasi-doublons (NEAR_DUPLICATE_*) et écrit `group_id`."""
+    try:
+        report = build_group_near_duplicates(load_settings()).execute()
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_dedupe_report(report))
+    if report.mixed_groups:
+        raise typer.Exit(code=1)
+
+
+def _format_dedupe_report(report: DedupeReport) -> str:
+    lines = [
+        f"{report.nb_documents} document(s), seuil {report.threshold} "
+        f"({report.ngram}-grammes de mots) : {len(report.groups)} groupe(s) de quasi-doublons"
+    ]
+    lines += [f"  g{group[0]} : documents {group}" for group in report.groups]
+    lines += _format_mixed_groups(report.mixed_groups)
+    return "\n".join(lines)
+
+
+@dataset_app.command("shortcuts")
+def dataset_shortcuts() -> None:
+    """Classifieur de référence (longueur, origine, type) : détecte une fuite de style."""
+    try:
+        report = build_check_shortcuts(load_settings()).execute()
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_shortcuts(report))
+
+
+def _format_shortcuts(report: ShortcutReport) -> str:
+    score = report.score
+    features = ", ".join(score.features)
+    if score.accuracy is None:
+        return f"{report.nb_documents} document(s) : trop peu par classe pour mesurer."
+    lines = [
+        f"Exactitude du classifieur de référence : {score.accuracy:.0%} "
+        f"(validation croisée groupée, {score.folds} plis ; variables : {features})",
+        f"Référence (classe majoritaire) : {report.majority_accuracy:.0%} ; "
+        f"alerte au-delà de {report.max_accuracy:.0%}",
+    ]
+    if report.suspicious:
+        lines.append(
+            "✗ ALERTE : le dossier se devine sans lire le contrat (fuite de style possible)"
+        )
+    return "\n".join(lines)
+
+
 @dataset_app.command("split")
 def dataset_split(
     seed: Annotated[int | None, typer.Option(help="Graine (défaut : SPLIT_SEED)")] = None,
 ) -> None:
-    """Découpage provisoire par document, stratifié par étiquette de dossier (M13 le complétera)."""
+    """Découpage par document, stratifié par étiquette et groupé par quasi-doublons."""
     settings = load_settings()
     try:
         report = build_assign_splits(settings).execute(
@@ -461,3 +561,44 @@ def _format_accuracy(lines: tuple[FieldAccuracy, ...]) -> str:
         for line in lines
     ]
     return "\n".join(rows) or "Feuille vide."
+
+
+@review_app.command("export")
+def review_export(
+    n: Annotated[int, typer.Option(help="Nombre de clauses signalées à relire")] = 50,
+    seed: Annotated[int | None, typer.Option(help="Graine (défaut : SPLIT_SEED)")] = None,
+    output: Annotated[Path | None, typer.Option(help="CSV (défaut : DATA_DIR/review)")] = None,
+    force: Annotated[bool, typer.Option("--force", help="Écrase une feuille existante")] = False,
+) -> None:
+    """Exporte un échantillon de clauses signalées (texte anonymisé, sans étiquette de dossier)."""
+    settings = load_settings()
+    path = output or settings.data_dir / "review" / "relecture.csv"
+    try:
+        count = build_export_review(settings).execute(
+            path, n=n, seed=settings.split_seed if seed is None else seed, overwrite=force
+        )
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(f"{count} clause(s) exportée(s) → {path}")
+    typer.echo(
+        "Renseigner review_type (saine|toxique_moralement|toxique_juridiquement) et review_level."
+    )
+
+
+@review_app.command("import")
+def review_import(
+    sheet: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="CSV relu")],
+    annotator: Annotated[str | None, typer.Option(help="Nom du relecteur par défaut")] = None,
+) -> None:
+    """Réimporte les corrections (`annotation`, `is_gold`) ; jamais d'écrasement."""
+    try:
+        report = build_import_review(load_settings()).execute(sheet, annotator=annotator)
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(
+        f"{report.imported} correction(s) importée(s), {report.skipped} ligne(s) non relue(s)"
+    )
+    for message in report.errors:
+        typer.echo(f"  ✗ {message}", err=True)
+    if report.errors:
+        raise typer.Exit(code=1)

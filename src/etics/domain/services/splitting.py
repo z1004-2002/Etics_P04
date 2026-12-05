@@ -63,3 +63,14 @@ def _assign_label(
         counts[chosen] += len(groups[key])
         result.update(dict.fromkeys(groups[key], chosen))
     return result
+
+
+def mixed_label_groups(items: Sequence[SplitItem]) -> dict[str, tuple[int, ...]]:
+    """Groupes dont les documents portent des étiquettes différentes (fuite entre dossiers)."""
+    labels: dict[str, set[LabelDataset]] = defaultdict(set)
+    members: dict[str, list[int]] = defaultdict(list)
+    for item in items:
+        if item.group_id:
+            labels[item.group_id].add(item.label)
+            members[item.group_id].append(item.document_id)
+    return {key: tuple(sorted(ids)) for key, ids in members.items() if len(labels[key]) > 1}

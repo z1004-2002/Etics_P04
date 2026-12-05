@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from etics.application.dataset import DatasetDocument, DocumentText, ShortcutScore
 from etics.application.dto import (
     AnonymizedDocument,
     AnonymizedText,
@@ -428,3 +429,31 @@ class FakeHealthProbe:
 
     def database_status(self) -> str:
         return self._status
+
+
+class InMemoryDatasetRepository:
+    """Documents et textes en mémoire ; `groups` garde le dernier `assign_groups`."""
+
+    def __init__(
+        self, documents: Sequence[DatasetDocument] = (), texts: Sequence[DocumentText] = ()
+    ) -> None:
+        self._documents = list(documents)
+        self._texts = list(texts)
+        self.groups: dict[int, str | None] = {}
+
+    def list_documents(self) -> list[DatasetDocument]:
+        return self._documents
+
+    def list_texts(self) -> list[DocumentText]:
+        return self._texts
+
+    def assign_groups(self, groups: Mapping[int, str | None]) -> None:
+        self.groups = dict(groups)
+
+
+class FakeShortcutBaseline:
+    def __init__(self, score: ShortcutScore) -> None:
+        self._score = score
+
+    def evaluate(self, documents: Sequence[DatasetDocument], *, seed: int) -> ShortcutScore:
+        return self._score

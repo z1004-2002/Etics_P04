@@ -2,6 +2,7 @@
 
 from collections.abc import Mapping, Sequence
 
+from etics.application.dataset import DatasetDocument, DocumentText
 from etics.application.dto import DetectionDocument, IngestedDocument, TrainingSample
 from etics.application.errors import ConfigurationError
 from etics.application.evaluation import (
@@ -10,6 +11,7 @@ from etics.application.evaluation import (
     SplitMembership,
     WarehouseReport,
 )
+from etics.application.review_sample import FlaggedClause
 from etics.domain.entities import LegalReference, ToxicityAssessment
 from etics.domain.services.splitting import SplitItem
 from etics.domain.value_objects import Split
@@ -73,4 +75,20 @@ class UnconfiguredEvaluationRepository:
 
 class UnconfiguredWarehouseLoader:
     def load(self) -> WarehouseReport:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredDatasetRepository:
+    def list_documents(self) -> list[DatasetDocument]:
+        raise ConfigurationError(MESSAGE)
+
+    def list_texts(self) -> list[DocumentText]:
+        raise ConfigurationError(MESSAGE)
+
+    def assign_groups(self, groups: Mapping[int, str | None]) -> None:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredReviewQueries:
+    def flagged_clauses(self) -> list[FlaggedClause]:
         raise ConfigurationError(MESSAGE)

@@ -45,3 +45,7 @@ class EvaluationRefusedError(EticsError):
 
 class VerificationSheetError(EticsError):
     """La feuille de vérification manuelle est illisible, incomplète ou protégée."""
+
+
+class DatasetBlockedError(EticsError):
+    """Le jeu de données présente une fuite bloquante (ex. un groupe dans les deux dossiers)."""

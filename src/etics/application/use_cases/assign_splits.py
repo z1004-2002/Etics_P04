@@ -1,12 +1,12 @@
-"""Découpage provisoire train/dev/test (M8) ; M13 le complétera (quasi-doublons)."""
+"""Découpage train/dev/test : stratifié, groupé par quasi-doublons, refusé si un groupe fuit."""
 
 import logging
 from collections import Counter
 
 from etics.application.dto import SplitReport
-from etics.application.errors import NotFoundError
+from etics.application.errors import DatasetBlockedError, NotFoundError
 from etics.application.ports.detection_repository import SplitRepository
-from etics.domain.services.splitting import SplitRatios, assign_splits
+from etics.domain.services.splitting import SplitRatios, assign_splits, mixed_label_groups
 from etics.domain.value_objects import LabelDataset, Split
 
 logger = logging.getLogger(__name__)
@@ -23,6 +23,15 @@ class AssignSplits:
         items = self._repository.list_labeled()
         if not items:
             raise NotFoundError("Aucun document étiqueté en base : lancer d'abord `etics ingest`.")
+        mixed = mixed_label_groups(items)
+        if mixed:
+            names = ", ".join(sorted(mixed))
+            raise DatasetBlockedError(
+                f"Groupes de quasi-doublons présents dans les deux dossiers : {names}. "
+                "Corriger le rangement des documents puis relancer `etics dataset dedupe`."
+            )
+        if not any(item.group_id for item in items):
+            logger.warning("Aucun group_id : lancer `etics dataset dedupe` avant le découpage.")
         assignment = assign_splits(items, self._ratios, seed)
         self._repository.assign(assignment)
         unlabeled = self._repository.count_unlabeled()

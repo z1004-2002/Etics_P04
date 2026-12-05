@@ -38,6 +38,10 @@ class Settings(BaseSettings):
     split_dev_pct: int = 10
     split_test_pct: int = 10
     split_seed: int = 42
+    # À calibrer sur les documents réels (M13) : 3-grammes de mots, Jaccard ≥ seuil.
+    near_duplicate_threshold: float = 0.8
+    near_duplicate_ngram: int = 3
+    shortcut_max_accuracy: float = 0.75
     # TODO(M15) : le seuil de verdict est choisi sur `dev`, jamais sur `test`.
     verdict_threshold_level: int = 50
     classifier_threshold: float = 0.5

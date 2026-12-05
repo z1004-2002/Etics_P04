@@ -15,6 +15,7 @@ from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
 from etics.application.llm_detector import LlmRagFewshotDetector
 from etics.application.ports.api_queries import ApiQueries, HealthProbe
+from etics.application.ports.dataset_repository import DatasetRepository
 from etics.application.ports.detection_repository import DetectionRepository, SplitRepository
 from etics.application.ports.evaluation_repository import EvaluationRepository, WarehouseLoader
 from etics.application.ports.llm_client import LLMClient
@@ -23,12 +24,18 @@ from etics.application.ports.repositories import (
     LegalReferenceRepository,
     ToxicityRepository,
 )
+from etics.application.ports.review_sheet import ReviewQueries
 from etics.application.ports.toxicity_detector import DocumentDetector
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
 from etics.application.use_cases.assign_splits import AssignSplits
 from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.check_health import CheckHealth
 from etics.application.use_cases.compute_quality import ComputeQuality
+from etics.application.use_cases.dataset_quality import (
+    AnalyzeDataset,
+    CheckShortcuts,
+    GroupNearDuplicates,
+)
 from etics.application.use_cases.detect_toxicity import DetectToxicity
 from etics.application.use_cases.evaluate_methods import EvaluateMethods
 from etics.application.use_cases.extract_contract import ExtractContract
@@ -40,6 +47,7 @@ from etics.application.use_cases.load_warehouse import LoadWarehouse
 from etics.application.use_cases.preview_extraction import PreviewExtraction
 from etics.application.use_cases.query_documents import QueryDocuments
 from etics.application.use_cases.review_clause import ReviewClause
+from etics.application.use_cases.review_sample import ExportReviewSample, ImportReview
 from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.application.use_cases.train_document_classifier import TrainDocumentClassifier
@@ -65,6 +73,7 @@ from etics.infrastructure.llm.rate_limiter import TokenRateLimiter
 from etics.infrastructure.llm.stub_client import StubLLMClient
 from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog
 from etics.infrastructure.ml.embeddings_classifier import EmbeddingsDocumentClassifier
+from etics.infrastructure.ml.shortcut_baseline import SklearnShortcutBaseline
 from etics.infrastructure.persistence.api_queries import (
     PostgresApiQueries,
     PostgresHealthProbe,
@@ -72,6 +81,10 @@ from etics.infrastructure.persistence.api_queries import (
     UnconfiguredHealthProbe,
 )
 from etics.infrastructure.persistence.database import create_db_engine
+from etics.infrastructure.persistence.dataset_repository import (
+    PostgresDatasetRepository,
+    PostgresReviewQueries,
+)
 from etics.infrastructure.persistence.detection_repository import (
     PostgresDetectionRepository,
     PostgresSplitRepository,
@@ -90,16 +103,19 @@ from etics.infrastructure.persistence.other_repositories import (
     PostgresToxicityRepository,
 )
 from etics.infrastructure.persistence.unconfigured import (
+    UnconfiguredDatasetRepository,
     UnconfiguredDetectionRepository,
     UnconfiguredEvaluationRepository,
     UnconfiguredIngestionRepository,
     UnconfiguredLegalReferenceRepository,
+    UnconfiguredReviewQueries,
     UnconfiguredSplitRepository,
     UnconfiguredToxicityRepository,
     UnconfiguredWarehouseLoader,
 )
 from etics.infrastructure.quality_config import load_quality_config
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
+from etics.infrastructure.review_sheet import CsvReviewSheet
 from etics.infrastructure.system_clock import SystemClock
 from etics.infrastructure.vector.chroma_store import ChromaStore
 from etics.infrastructure.vector.e5_embedder import E5Embedder
@@ -290,6 +306,49 @@ def build_sample_for_verification(settings: Settings) -> SampleForVerification:
 
 def build_measure_extraction_accuracy() -> MeasureExtractionAccuracy:
     return MeasureExtractionAccuracy(sheet=CsvVerificationSheet())
+
+
+def _build_dataset_repository(settings: Settings) -> DatasetRepository:
+    engine = _engine_or_none(settings)
+    return PostgresDatasetRepository(engine) if engine else UnconfiguredDatasetRepository()
+
+
+def build_analyze_dataset(settings: Settings) -> AnalyzeDataset:
+    return AnalyzeDataset(repository=_build_dataset_repository(settings))
+
+
+def build_group_near_duplicates(settings: Settings) -> GroupNearDuplicates:
+    return GroupNearDuplicates(
+        repository=_build_dataset_repository(settings),
+        threshold=settings.near_duplicate_threshold,
+        ngram=settings.near_duplicate_ngram,
+    )
+
+
+def build_check_shortcuts(settings: Settings) -> CheckShortcuts:
+    return CheckShortcuts(
+        repository=_build_dataset_repository(settings),
+        baseline=SklearnShortcutBaseline(cv_folds=settings.classifier_cv_folds),
+        max_accuracy=settings.shortcut_max_accuracy,
+        seed=settings.split_seed,
+    )
+
+
+def build_export_review(settings: Settings) -> ExportReviewSample:
+    engine = _engine_or_none(settings)
+    queries: ReviewQueries = (
+        PostgresReviewQueries(engine) if engine else UnconfiguredReviewQueries()
+    )
+    return ExportReviewSample(queries=queries, sheet=CsvReviewSheet())
+
+
+def build_import_review(settings: Settings) -> ImportReview:
+    engine = _engine_or_none(settings)
+    queries: ApiQueries = PostgresApiQueries(engine) if engine else UnconfiguredApiQueries()
+    review = ReviewClause(
+        queries=queries, toxicity=_build_toxicity_repository(settings), clock=SystemClock()
+    )
+    return ImportReview(sheet=CsvReviewSheet(), review=review)
 
 
 def build_assign_splits(settings: Settings) -> AssignSplits:
