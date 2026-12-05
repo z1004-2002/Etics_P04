@@ -75,7 +75,7 @@ form input{flex:1}
 <main>
 <div>
 <h1>Assistant IA</h1>
-<p class="lead">Posez des questions sur <strong>un seul contrat</strong> : l'assistant répond uniquement à partir de ses clauses, de ses champs extraits et des détections affichées ci-dessous, et cite ses sources. Hors de ce contexte, il déclare ne pas pouvoir répondre.</p>
+<p class="lead">Posez vos questions sur un seul contrat ; les réponses citent leurs sources.</p>
 </div>
 
 <div class="layout">
@@ -177,7 +177,8 @@ function renderDocument() {
   const clauses = $("clauses"); clauses.replaceChildren();
   for (const c of doc.clauses) {
     const title = el("h3", {}, c.id + " · " + c.title);
-    title.append(c.flag ? el("span", {class: "tag"}, c.flag[0] + " · " + c.flag[1] + " %") : el("span", {class: "tag ok"}, "non signalée"));
+    if (doc.real) title.append(el("span", {class: "tag ok"}, "détection non disponible"));
+    else title.append(c.flag ? el("span", {class: "tag"}, c.flag[0] + " · " + c.flag[1] + " %") : el("span", {class: "tag ok"}, "non signalée"));
     clauses.append(el("article", {class: "clause", id: "c-" + c.id}, title, el("p", {}, c.text)));
   }
 }
@@ -188,6 +189,16 @@ function highlight(kind, id) {
   if (!target) return;
   target.classList.add("hit");
   target.scrollIntoView({behavior: "smooth", block: "center"});
+}
+
+const STOPWORDS = new Set(["quelle", "quelles", "quel", "quels", "dans", "pour", "avec", "cette", "cela", "sont", "contrat", "document", "clause", "clauses", "dire", "parle", "selon", "comment", "combien", "faut", "peut", "doit", "fait", "elle", "elles", "leur", "leurs", "vous", "nous", "tout", "tous", "plus", "moins"]);
+
+// Recherche par mots communs : au plus trois clauses, aucune si rien ne correspond.
+function searchClauses(doc, tokens) {
+  const words = tokens.filter((t) => t.length >= 4 && !STOPWORDS.has(t));
+  return doc.clauses
+    .map((c) => ({c, score: words.filter((w) => norm(c.text + " " + c.title).includes(w)).length}))
+    .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.c);
 }
 
 function answer(question) {
@@ -202,7 +213,12 @@ function answer(question) {
     if (f) { lines.push(f[1] + " : " + f[2] + "."); cites.push(["field", f[0], f[1]]); }
     if (c) { lines.push("Clause " + c.id + " : « " + c.text + " »"); cites.push(["clause", c.id, "Clause " + c.id]); }
   }
-  if (asksFlags) {
+  if (doc.real) {
+    if (asksFlags) lines.push("La détection de clauses toxiques n'est pas encore disponible : je ne peux pas dire quelles clauses de ce document sont signalées.");
+    for (const c of searchClauses(doc, tokens)) {
+      if (!cites.some((x) => x[1] === c.id)) { lines.push("Clause " + c.id + " : « " + c.text + " »"); cites.push(["clause", c.id, "Clause " + c.id]); }
+    }
+  } else if (asksFlags) {
     const flagged = doc.clauses.filter((c) => c.flag);
     if (!flagged.length) lines.push("Aucune clause de ce contrat n'est signalée par les détections.");
     for (const c of flagged) { lines.push(c.id + " (" + c.title + ") : " + c.flag[0] + ", niveau " + c.flag[1] + " %."); cites.push(["clause", c.id, "Clause " + c.id]); }
@@ -242,13 +258,61 @@ function resetChat() {
   addMessage("bot", "Bonjour. Je réponds aux questions sur le contrat ouvert à gauche, en citant les clauses et champs utilisés.");
 }
 
+const missing = (v) => v === null || v === undefined || v === "" ? "non précisé" : v;
+
+function duration(contract, daysKey, rawKey) {
+  const raw = (contract.details || {})[rawKey];
+  if (raw && raw.value !== null && raw.unit) return raw.value + " " + raw.unit;
+  return contract[daysKey] === null || contract[daysKey] === undefined ? "non précisé" : contract[daysKey] + " jours";
+}
+
+// Convertit un document analysé (API) en structure d'affichage ; aucune valeur n'est devinée.
+function fromApi(data) {
+  const c = data.contract || {};
+  const pay = c.monthly_gross_full_time;
+  return {
+    real: true,
+    label: "Analysé · " + data.filename + " (n° " + data.id + ")",
+    fields: [
+      ["employeur", "Employeur", missing(c.employer_name)],
+      ["poste", "Poste", missing(c.job_title)],
+      ["essai", "Période d'essai", duration(c, "trial_period_days", "trial_period")],
+      ["preavis", "Préavis", duration(c, "notice_days", "notice")],
+      ["duree", "Durée hebdomadaire", c.weekly_hours === null || c.weekly_hours === undefined ? "non précisée" : c.weekly_hours + " h"],
+      ["salaire", "Salaire", pay === null || pay === undefined ? "non chiffré (" + missing(c.chiffrage_status) + ")" : pay + " € brut / mois (temps plein)"],
+      ["conges", "Congés payés", c.paid_leave_days === null || c.paid_leave_days === undefined ? "non précisés" : c.paid_leave_days + " jours"]
+    ],
+    clauses: data.clauses.map((x) => ({id: "C" + x.position, title: x.title || "Clause " + x.position, text: x.text}))
+  };
+}
+
+async function loadAnalyzed(select, wantedId) {
+  try {
+    const list = await (await fetch("/api/v1/documents")).json();
+    if (!Array.isArray(list)) return;
+    for (const d of list) select.append(el("option", {value: "db:" + d.id}, "Analysé · " + d.filename + " (n° " + d.id + ")"));
+    if (wantedId) { select.value = "db:" + wantedId; await choose(select.value); }
+  } catch (e) { /* l'aperçu reste utilisable avec les contrats d'exemple */ }
+}
+
+async function choose(key) {
+  if (key.startsWith("db:") && !DOCS[key]) {
+    const response = await fetch("/api/v1/documents/" + key.slice(3));
+    if (!response.ok) return;
+    DOCS[key] = fromApi(await response.json());
+  }
+  current = key; renderDocument(); resetChat();
+}
+
 function init() {
   const select = $("doc");
   for (const [id, d] of Object.entries(DOCS)) select.append(el("option", {value: id}, d.label));
-  const wanted = new URLSearchParams(location.search).get("document");
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get("document");
   current = wanted && DOCS[wanted] ? wanted : Object.keys(DOCS)[0];
   select.value = current;
-  select.addEventListener("change", () => { current = select.value; renderDocument(); resetChat(); });
+  select.addEventListener("change", () => choose(select.value));
+  loadAnalyzed(select, params.get("document_id"));
   for (const s of SUGGESTIONS) {
     const b = el("button", {class: "chip", type: "button"}, s);
     b.addEventListener("click", () => ask(s));

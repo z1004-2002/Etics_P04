@@ -74,14 +74,14 @@ li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #E6E
 
 <main>
 <div>
-<h1>Importer un contrat</h1>
-<p class="lead">Le fichier est rangé dans le dossier <code>dataset/new</code> du projet, tel quel. Il n'est pas encore analysé : l'extraction se lance ensuite avec <code>etics ingest</code> (le texte est alors anonymisé avant tout envoi au LLM). Aucune donnée personnelle n'est saisie ici.</p>
+<h1>Analyser un contrat</h1>
+<p class="lead">Déposez un contrat pour l'analyser.</p>
 </div>
 
 <form class="card" id="form">
 <label class="drop" id="drop">
 <strong>Déposez un fichier ici ou <u>parcourez</u></strong>
-<small>Formats acceptés : PDF, DOCX, TXT · taille maximale définie par le serveur</small>
+<small>PDF, DOCX ou TXT</small>
 <input type="file" id="file" accept=".pdf,.docx,.txt">
 </label>
 
@@ -91,14 +91,14 @@ li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #E6E
 </div>
 
 <fieldset>
-<legend>Mode d'import</legend>
+<legend>Mode</legend>
 <div class="modes">
-<label class="mode on" id="m-reel"><span class="t"><input type="radio" name="mode" value="reel" checked>Enregistrer</span><span class="d">Range le fichier dans <code>dataset/new</code>. Un fichier au contenu identique n'est jamais dupliqué.</span></label>
-<label class="mode" id="m-simulation"><span class="t"><input type="radio" name="mode" value="simulation">Simulation</span><span class="d">Contrôle le format et la taille, sans rien enregistrer.</span></label>
+<label class="mode on" id="m-analyse"><span class="t"><input type="radio" name="mode" value="analyse" checked>Analyser</span><span class="d">Anonymise, extrait et charge en base.</span></label>
+<label class="mode" id="m-simulation"><span class="t"><input type="radio" name="mode" value="simulation">Simulation</span><span class="d">Contrôle sans rien écrire.</span></label>
 </div>
 </fieldset>
 
-<button class="go" id="go" type="submit" disabled>Importer le fichier</button>
+<button class="go" id="go" type="submit" disabled>Analyser</button>
 </form>
 
 <section class="card" aria-label="Suivi des imports">
@@ -112,10 +112,11 @@ li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #E6E
 let picked = null;
 const $ = (id) => document.getElementById(id);
 const mode = () => document.querySelector("input[name=mode]:checked").value;
-const LABELS = {reel: "Enregistrement", simulation: "Simulation"};
+const LABELS = {analyse: "Analyse", simulation: "Simulation"};
 const BADGES = {
   saved: ["ok", "Enregistré"], checked: ["ok", "Contrôlé"], duplicate: ["dup", "Déjà présent"],
-  rejected: ["ko", "Rejeté"], error: ["ko", "Erreur"], run: ["run", "En cours"]
+  rejected: ["ko", "Rejeté"], error: ["ko", "Erreur"], run: ["run", "En cours"],
+  accepte: ["ok", "Analysé"], doublon: ["dup", "Déjà analysé"], rejete: ["ko", "Rejeté"], non_traite: ["ko", "Non traité"]
 };
 
 function size(bytes) { return bytes < 1048576 ? Math.max(1, Math.round(bytes / 1024)) + " Ko" : (bytes / 1048576).toFixed(1) + " Mo"; }
@@ -136,7 +137,16 @@ function addRow(name, m) {
   const msg = document.createElement("span"); msg.className = "msg";
   li.append(badge, file, tag, msg);
   $("results").prepend(li);
-  return (status, text) => { const [cls, label] = BADGES[status]; badge.className = "badge " + cls; badge.textContent = label; msg.textContent = text; };
+  return (status, text, documentId) => {
+    const [cls, label] = BADGES[status]; badge.className = "badge " + cls; badge.textContent = label; msg.textContent = text;
+    if (documentId) {
+      const link = document.createElement("a");
+      link.href = "Assistant.dc.html?document_id=" + documentId;
+      link.textContent = "Poser des questions à l'assistant";
+      link.style.cssText = "font-size:14px;font-weight:600;color:#0A6E96";
+      li.append(link);
+    }
+  };
 }
 
 const MESSAGES = {
@@ -145,15 +155,35 @@ const MESSAGES = {
   duplicate: (r) => "Contenu identique à « " + r.filename + " » déjà présent : rien n'a été écrit."
 };
 
+async function post(url, body) {
+  const response = await fetch(url, {method: "POST", body});
+  return {ok: response.ok, body: await response.json()};
+}
+
+function failure(body) { return (body.status === "rejected" ? "Rejeté : « " : "Erreur : « ") + body.message + " »"; }
+
+async function analyse(name, update) {
+  update("run", "Analyse en cours (anonymisation, extraction par le LLM, contrôle qualité)…");
+  const {ok, body} = await post("/analyze?filename=" + encodeURIComponent(name));
+  if (!ok) return update(body.status === "rejected" ? "rejected" : "error", failure(body));
+  const detail = body.message ? " Motif : « " + body.message + " »" : "";
+  const warn = body.warning ? " (" + body.warning + ")" : "";
+  const text = {
+    accepte: "Analysé et chargé en base (document n° " + body.document_id + ")." + warn,
+    doublon: "Ce document a déjà été analysé (n° " + body.document_id + ") : rien n'a été rechargé." + warn
+  }[body.status] || "Analyse non effectuée." + detail;
+  update(body.status, text, body.document_id);
+}
+
 async function send() {
   const m = mode(), file = picked;
   const update = addRow(file.name, m);
   update("run", "Envoi au serveur…");
   try {
-    const response = await fetch("/upload?mode=" + m + "&filename=" + encodeURIComponent(file.name), {method: "POST", body: file});
-    const body = await response.json();
-    if (response.ok) update(body.status, MESSAGES[body.status](body));
-    else update(body.status === "rejected" ? "rejected" : "error", (body.status === "rejected" ? "Rejeté : « " : "Erreur : « ") + body.message + " »");
+    const {ok, body} = await post("/upload?mode=" + (m === "simulation" ? "simulation" : "reel") + "&filename=" + encodeURIComponent(file.name), file);
+    if (!ok) return update(body.status === "rejected" ? "rejected" : "error", failure(body));
+    if (m === "simulation") return update(body.status, MESSAGES[body.status](body));
+    await analyse(body.filename, update);
   } catch (e) {
     update("error", "Le serveur est injoignable (l'aperçu est-il lancé avec make ui ?).");
   }
@@ -163,8 +193,8 @@ $("file").addEventListener("change", (e) => pick(e.target.files[0] || null));
 $("clear").addEventListener("click", () => { $("file").value = ""; pick(null); });
 $("form").addEventListener("submit", (e) => { e.preventDefault(); if (picked) { send(); $("file").value = ""; pick(null); } });
 document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", () => {
-  for (const k of ["reel", "simulation"]) $("m-" + k).classList.toggle("on", mode() === k);
-  $("go").textContent = mode() === "simulation" ? "Lancer la simulation" : "Importer le fichier";
+  for (const k of ["analyse", "simulation"]) $("m-" + k).classList.toggle("on", mode() === k);
+  $("go").textContent = {analyse: "Analyser", simulation: "Lancer la simulation"}[mode()];
 }));
 const drop = $("drop");
 ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));

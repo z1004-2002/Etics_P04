@@ -9,6 +9,8 @@ from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
 from etics.application.ports.llm_client import LLMClient
 from etics.application.ports.repositories import IngestionRepository
+from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
+from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.compute_quality import ComputeQuality
 from etics.application.use_cases.extract_contract import ExtractContract
 from etics.application.use_cases.ingest_document import IngestDocument
@@ -29,6 +31,10 @@ from etics.infrastructure.llm.rate_limiter import TokenRateLimiter
 from etics.infrastructure.llm.stub_client import StubLLMClient
 from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog
 from etics.infrastructure.persistence.database import create_db_engine
+from etics.infrastructure.persistence.document_queries import (
+    PostgresDocumentQueries,
+    UnconfiguredDocumentQueries,
+)
 from etics.infrastructure.persistence.ingestion_repository import PostgresIngestionRepository
 from etics.infrastructure.persistence.unconfigured import UnconfiguredIngestionRepository
 from etics.infrastructure.quality_config import load_quality_config
@@ -135,3 +141,17 @@ def build_store_uploaded_document(settings: Settings) -> StoreUploadedDocument:
         allowed_extensions=UPLOAD_EXTENSIONS,
         max_bytes=settings.upload_max_mb * 1024 * 1024,
     )
+
+
+def build_analyze_uploaded_document(settings: Settings) -> AnalyzeUploadedDocument:
+    """Analyse (ingestion) des fichiers rangés dans `<DATASET_DIR>/<NEW_DOCUMENTS_SUBDIR>`."""
+    return AnalyzeUploadedDocument(
+        ingest=build_ingest_folder(settings),
+        directory=settings.dataset_dir / settings.new_documents_subdir,
+    )
+
+
+def build_browse_documents(settings: Settings) -> BrowseDocuments:
+    if not settings.database_url:
+        return BrowseDocuments(queries=UnconfiguredDocumentQueries())
+    return BrowseDocuments(queries=PostgresDocumentQueries(create_db_engine(settings.database_url)))

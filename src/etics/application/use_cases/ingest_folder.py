@@ -45,7 +45,11 @@ class IngestFolder:
         self._label_folders = label_folders
 
     def execute(self, folder: Path, *, dry_run: bool = False) -> IngestReport:
-        extracted, failures = self._read_all(self._inventory.list_documents(folder))
+        return self.execute_paths(self._inventory.list_documents(folder), dry_run=dry_run)
+
+    def execute_paths(self, paths: list[Path], *, dry_run: bool = False) -> IngestReport:
+        """Ingère des fichiers précis (même traitement qu'un dossier)."""
+        extracted, failures = self._read_all(paths)
         conflicts = self._label_conflicts(extracted)
         items: list[IngestItem] = []
         stopped: str | None = None

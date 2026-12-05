@@ -9,15 +9,23 @@ import base64
 import gzip
 import json
 import re
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 
-from etics.application.errors import UploadRejectedError
+from etics.application.errors import NotFoundError, UploadRejectedError
+from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
+from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
-from etics.container import build_store_uploaded_document, load_settings
+from etics.container import (
+    build_analyze_uploaded_document,
+    build_browse_documents,
+    build_store_uploaded_document,
+    load_settings,
+)
 from etics.domain.errors import EticsError
 
 FRONTEND_DIR = Path(__file__).resolve().parents[4] / "frontend"
@@ -151,10 +159,19 @@ def not_found_page() -> str:
     )
 
 
-def create_visual_app(uploads: StoreUploadedDocument | None = None) -> FastAPI:
-    """Aperçu visuel : aucune lecture de la base ; seul le dépôt de fichiers écrit sur disque."""
+def create_visual_app(
+    uploads: StoreUploadedDocument | None = None,
+    analysis: AnalyzeUploadedDocument | None = None,
+    browse: BrowseDocuments | None = None,
+) -> FastAPI:
+    """Aperçu visuel : dépôt de fichiers et analyse d'un document déposé (`/upload`, `/analyze`)."""
     by_filename = screens_by_filename()
-    store_upload = uploads or build_store_uploaded_document(load_settings())
+    settings = load_settings()
+    store_upload = uploads or build_store_uploaded_document(settings)
+    analyze = analysis or build_analyze_uploaded_document(settings)
+    documents = browse or build_browse_documents(settings)
+    # Une analyse à la fois : le débit LLM et le plafond d'appels sont partagés.
+    analysis_lock = threading.Lock()
     app = FastAPI(title="ETICS — aperçu visuel", docs_url=None, redoc_url=None)
 
     def serve(filename: str) -> HTMLResponse:
@@ -176,6 +193,66 @@ def create_visual_app(uploads: StoreUploadedDocument | None = None) -> FastAPI:
             return JSONResponse({"status": "error", "message": str(error)}, status_code=500)
         return JSONResponse(
             {"status": result.status.value, "filename": result.filename, "sha256": result.sha256}
+        )
+
+    @app.post("/analyze")
+    def analyze_document(filename: str) -> JSONResponse:
+        """Analyse un fichier déjà déposé dans `dataset/new` (texte anonymisé avant le LLM)."""
+        try:
+            with analysis_lock:
+                item = analyze.execute(filename)
+        except UploadRejectedError as error:
+            return JSONResponse({"status": "rejected", "message": str(error)}, status_code=422)
+        except EticsError as error:
+            return JSONResponse({"status": "error", "message": str(error)}, status_code=500)
+        return JSONResponse(
+            {
+                "status": item.status.value,
+                "document_id": item.document_id,
+                "message": item.reason or "",
+                "warning": item.warning or "",
+            }
+        )
+
+    @app.get("/api/v1/documents")
+    def list_documents() -> JSONResponse:
+        """Documents analysés (identifiant, nom, nombre de clauses)."""
+        try:
+            refs = documents.list_documents()
+        except EticsError as error:
+            return JSONResponse({"status": "error", "message": str(error)}, status_code=500)
+        return JSONResponse(
+            [
+                {"id": r.document_id, "filename": r.filename, "clause_count": r.clause_count}
+                for r in refs
+            ]
+        )
+
+    @app.get("/api/v1/documents/{document_id}")
+    def document_context(document_id: int) -> JSONResponse:
+        """Champs du contrat et clauses (texte anonymisé) d'un document analysé."""
+        try:
+            context = documents.get_context(document_id)
+        except NotFoundError as error:
+            return JSONResponse({"status": "not_found", "message": str(error)}, status_code=404)
+        except EticsError as error:
+            return JSONResponse({"status": "error", "message": str(error)}, status_code=500)
+        return JSONResponse(
+            {
+                "id": context.document_id,
+                "filename": context.filename,
+                "contract": context.contract,
+                "clauses": [
+                    {
+                        "id": c.clause_id,
+                        "position": c.position,
+                        "title": c.title,
+                        "type": c.clause_type,
+                        "text": c.text,
+                    }
+                    for c in context.clauses
+                ],
+            }
         )
 
     @app.get("/", response_class=HTMLResponse)

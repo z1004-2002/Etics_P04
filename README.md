@@ -101,6 +101,6 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 
 `make ui` sert les écrans de l'export Claude Design (`frontend/design/`, jamais modifié) tels quels, avec leur propre navigation, sur http://localhost:8080 (`/` = liste des documents ; `Desaccords.dc.html`, `Metriques.dc.html`, `DroitTravail.dc.html`, `Import.dc.html`, `BaseDonnees.dc.html`…). Les données affichées sont celles de la maquette : le branchement à `/api/v1` viendra avec M10 et M18.
 
-### Import de nouveaux documents
+### Analyse d'un nouveau document
 
-La page Import de l'aperçu (`make ui`) envoie le fichier à `POST /upload` ; il est rangé tel quel dans `dataset/new` (`DATASET_DIR` + `NEW_DOCUMENTS_SUBDIR`, taille maximale `UPLOAD_MAX_MB`). Un contenu identique n'est jamais dupliqué, un nom déjà pris reçoit un suffixe `_2`. Le mode « Simulation » contrôle sans écrire. Le fichier n'est pas analysé : lancer ensuite `etics ingest dataset/new` (étiquette `NULL` : dossier parent inconnu).
+La page Import de l'aperçu (`make ui`) analyse un fichier déposé : `POST /upload` le range dans `dataset/new` (`DATASET_DIR` + `NEW_DOCUMENTS_SUBDIR`, taille maximale `UPLOAD_MAX_MB`) pour que l'analyse puisse le lire, puis `POST /analyze` lance l'ingestion (texte anonymisé → extraction par le LLM → contrôle qualité → chargement en base). Il faut `DATABASE_URL`, `GROQ_API_KEY` et un modèle disponible (`LLM_BACKEND=stub` pour essayer sans Groq). Un contenu identique n'est ni dupliqué ni réanalysé ; étiquette `NULL` (dossier parent inconnu). La détection de toxicité (M8) n'existe pas encore : l'analyse produit clauses, champs du contrat et contrôles qualité. Le mode « Simulation » contrôle le format et la taille sans rien écrire.

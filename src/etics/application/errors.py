@@ -29,3 +29,7 @@ class ConfigurationError(EticsError):
 
 class UploadRejectedError(EticsError):
     """Un fichier déposé est refusé, avec un motif exploitable (format, taille, nom)."""
+
+
+class NotFoundError(EticsError):
+    """Une ressource demandée n'existe pas."""

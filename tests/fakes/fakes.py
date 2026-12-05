@@ -19,6 +19,7 @@ from etics.application.dto import (
     StoredDocument,
 )
 from etics.application.errors import ExtractionRejectedError, TextExtractionError
+from etics.application.read_models import DocumentContext, DocumentRef
 
 
 class FakeLLMClient:
@@ -159,3 +160,19 @@ class InMemoryRawDocumentStore:
                 return StoredDocument(name, sha256, already_present=True)
         self.files[filename] = content
         return StoredDocument(filename, sha256, already_present=False)
+
+
+class InMemoryDocumentQueries:
+    """Documents analysés en mémoire."""
+
+    def __init__(self, contexts: Sequence[DocumentContext] = ()) -> None:
+        self._contexts = {c.document_id: c for c in contexts}
+
+    def list_documents(self, *, limit: int) -> list[DocumentRef]:
+        refs = [
+            DocumentRef(c.document_id, c.filename, len(c.clauses)) for c in self._contexts.values()
+        ]
+        return refs[:limit]
+
+    def get_context(self, document_id: int) -> DocumentContext | None:
+        return self._contexts.get(document_id)
