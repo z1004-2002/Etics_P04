@@ -55,7 +55,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics dataset split [--seed]` | découpage provisoire 80/10/10 par document, stratifié par dossier | M8 |
 | `etics detect --method … --split … [--dry-run] [--max-clauses N]` | détection (règles, embeddings, LLM) sur un seul split | M8 |
 | `etics train-classifier` | entraîne le classifieur de niveau 2 sur `train` uniquement | M8 |
-| `etics evaluate` | évaluation au niveau document | M9 |
+| `etics load-warehouse` | recharge l'entrepôt en étoile (schéma `dwh`) depuis la base | M9 |
+| `etics evaluate --split dev\|test [--confirm-test]` | métriques au niveau document, seuil choisi sur `dev` | M9 |
 | `make api`, `make openapi` | API HTTP | M10 |
 
 ## Avancement
@@ -71,7 +72,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M6 | contrôles qualité, ingestion de dossier, étiquette = dossier parent, `etics ingest` | fait |
 | M7 | référentiel juridique (parseur d'articles, Chroma, e5), `etics reference` | fait |
 | M8 | découpage provisoire, détection niveaux 1 à 3, `etics detect`, `etics train-classifier` | fait |
-| M9–M11 | évaluation, API, documentation | à venir |
+| M9 | évaluation au niveau document, entrepôt, `etics evaluate`, `etics load-warehouse` | fait |
+| M10–M11 | API, documentation | à venir |
 
 ## Extraction et anonymisation (M4)
 
@@ -107,6 +109,21 @@ Ordre : `etics ingest dataset` → `etics dataset split` → `etics detect` / `e
 - **Niveau 2, `--method embeddings`** : e5 des clauses, moyenne + maximum, régression logistique par document, étiquette = dossier, `train` seulement, graine fixée. `etics train-classifier` écrit le modèle dans `CLASSIFIER_MODEL_PATH`. Le score du document est reporté sur chacune de ses clauses.
 - **Niveau 3, `--method llm_zero|llm_fewshot|llm_rag|llm_rag_fewshot`** : un appel par clause (`--max-clauses` pour plafonner, `--dry-run` pour estimer), modèle `GROQ_MODEL_DETECTION`, cache disque, plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`. Les exemples viennent de `prompts/fewshot_examples.yaml` (12 synthétiques, à relire par l'équipe) ; si l'un ressemble à une clause `dev`/`test`, la commande refuse de démarrer. Les articles cités doivent figurer parmi ceux fournis (RAG), sinon la clause est rejetée et signalée.
 - **Verdict** : niveau maximum des clauses, toxique si ≥ `VERDICT_THRESHOLD_LEVEL` (provisoire, à choisir sur `dev` en M15 ; défaut 50). Aucune mesure de justesse au niveau clause.
+
+## Évaluation et entrepôt (M9)
+
+```bash
+etics load-warehouse            # schéma `dwh` : 6 dimensions, 3 faits ; rechargement complet, idempotent
+etics evaluate --split dev
+etics evaluate --split test --confirm-test   # une seule fois, après avoir figé les réglages sur dev
+```
+
+- Le **score d'un document** pour une méthode est le niveau maximum de ses clauses ; un document dont toutes les clauses n'ont pas été évaluées par cette méthode (ex. `--max-clauses`) est exclu et compté dans « documents évalués n/N ».
+- Le **seuil** est choisi sur `dev` (rappel maximal sous `EVALUATION_MIN_PRECISION`, défaut 0,7) puis appliqué tel quel à `test` ; sans seuil satisfaisant, seules les AUC sont affichées.
+- Métriques (classe positive = dossier `toxique`) : matrice de confusion, précision, rappel, F1, exactitude, ROC-AUC, PR-AUC, ventilées par origine et type de contrat.
+- **Garde-fous** : refus si un document ou un groupe est dans deux splits, ou si un split n'a pas les deux classes ; `test` exige `--confirm-test`.
+- Les taux de clauses signalées par type de clause sont **descriptifs** : aucune justesse au niveau clause n'est calculée.
+- Dans l'entrepôt, `is_toxique_pred` signifie « au moins une clause non saine » (sans seuil) ; les métriques avec seuil viennent de `etics evaluate`.
 
 ## Ingestion d'un dossier (M6)
 

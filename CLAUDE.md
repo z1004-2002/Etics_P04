@@ -47,4 +47,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
 
 ## État
-- M0 à M8 (détection niveaux 1-3, split provisoire 80/10/10, `etics detect`, `etics train-classifier`) réalisés. Prochain module : M9 (évaluation et entrepôt).
+- M0 à M9 (détection, split provisoire 80/10/10, évaluation niveau document, entrepôt `dwh`) réalisés. Prochain module : M10 (API HTTP FastAPI).

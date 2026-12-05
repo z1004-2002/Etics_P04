@@ -4,6 +4,12 @@ from collections.abc import Mapping, Sequence
 
 from etics.application.dto import DetectionDocument, IngestedDocument, TrainingSample
 from etics.application.errors import ConfigurationError
+from etics.application.evaluation import (
+    ClauseFlagStat,
+    ScoredDocument,
+    SplitMembership,
+    WarehouseReport,
+)
 from etics.domain.entities import LegalReference, ToxicityAssessment
 from etics.domain.services.splitting import SplitItem
 from etics.domain.value_objects import Split
@@ -51,4 +57,20 @@ class UnconfiguredToxicityRepository:
         raise ConfigurationError(MESSAGE)
 
     def list_for_clause(self, clause_id: int) -> list[ToxicityAssessment]:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredEvaluationRepository:
+    def memberships(self) -> list[SplitMembership]:
+        raise ConfigurationError(MESSAGE)
+
+    def scores(self, split: Split) -> list[ScoredDocument]:
+        raise ConfigurationError(MESSAGE)
+
+    def clause_flag_stats(self, split: Split) -> list[ClauseFlagStat]:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredWarehouseLoader:
+    def load(self) -> WarehouseReport:
         raise ConfigurationError(MESSAGE)

@@ -28,6 +28,7 @@ from etics.application.dto import (
     VectorItem,
 )
 from etics.application.errors import ExtractionRejectedError, TextExtractionError
+from etics.application.evaluation import ClauseFlagStat, ScoredDocument, SplitMembership
 from etics.application.read_models import DocumentContext, DocumentRef
 from etics.domain.entities import LegalReference, ToxicityAssessment
 from etics.domain.services.splitting import SplitItem
@@ -336,3 +337,24 @@ class FakeClassifierTrainer:
     def train(self, samples: Sequence[TrainingSample]) -> TrainingReport:
         self.samples = list(samples)
         return TrainingReport(len(samples), 0, 0, None, None, Path("model.joblib"))
+
+
+class InMemoryEvaluationRepository:
+    def __init__(
+        self,
+        memberships: Sequence[SplitMembership],
+        scores: Mapping[Split, Sequence[ScoredDocument]],
+        stats: Sequence[ClauseFlagStat] = (),
+    ) -> None:
+        self._memberships = list(memberships)
+        self._scores = {split: list(items) for split, items in scores.items()}
+        self._stats = list(stats)
+
+    def memberships(self) -> list[SplitMembership]:
+        return self._memberships
+
+    def scores(self, split: Split) -> list[ScoredDocument]:
+        return self._scores.get(split, [])
+
+    def clause_flag_stats(self, split: Split) -> list[ClauseFlagStat]:
+        return self._stats

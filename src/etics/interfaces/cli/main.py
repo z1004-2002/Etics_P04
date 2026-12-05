@@ -18,14 +18,22 @@ from etics.application.dto import (
     SplitReport,
     TrainingReport,
 )
+from etics.application.evaluation import (
+    EvaluationReport,
+    GroupMetrics,
+    MethodEvaluation,
+    WarehouseReport,
+)
 from etics.application.legal import LegalLoadReport
 from etics.container import (
     DetectionMethod,
     build_assign_splits,
     build_detect_toxicity,
+    build_evaluate_methods,
     build_ingest_folder,
     build_inspect_document,
     build_load_legal_reference,
+    build_load_warehouse,
     build_preview_extraction,
     build_search_legal_reference,
     build_train_classifier,
@@ -300,3 +308,88 @@ def _format_verdict(item: DocumentDetection) -> str:
     if item.verdict_level is None:
         return "verdict -"
     return f"niveau {item.verdict_level} {'toxique' if item.verdict_is_toxic else 'sain'}"
+
+
+@app.command("load-warehouse")
+def load_warehouse() -> None:
+    """Recharge l'entrepôt (schéma en étoile `dwh`) depuis la base opérationnelle."""
+    try:
+        report = build_load_warehouse(load_settings()).execute()
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_warehouse(report))
+
+
+def _format_warehouse(report: WarehouseReport) -> str:
+    lines = [f"{table:<24} {count:>7} ligne(s)" for table, count in report.counts.items()]
+    return "\n".join(["Entrepôt rechargé :", *lines])
+
+
+@app.command()
+def evaluate(
+    split: Annotated[Split, typer.Option(help="Jeu à mesurer (le seuil vient de `dev`)")],
+    confirm_test: Annotated[
+        bool, typer.Option("--confirm-test", help="Autorise la mesure unique sur `test`")
+    ] = False,
+) -> None:
+    """Évalue chaque méthode au niveau document (seuil choisi sur `dev`, jamais sur `test`)."""
+    try:
+        report = build_evaluate_methods(load_settings()).execute(split, confirm_test=confirm_test)
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_evaluation(report))
+
+
+def _fmt(value: float | None) -> str:
+    return "n/d" if value is None else f"{value:.2f}"
+
+
+def _format_evaluation(report: EvaluationReport) -> str:
+    lines = [f"Split {report.split.value} — niveau document (étiquette = dossier)"]
+    if not report.methods:
+        lines.append("Aucune méthode évaluée : lancer `etics detect` sur ce split.")
+    for item in report.methods:
+        lines += _format_method(item, report.min_precision)
+    if report.clause_stats:
+        lines.append("Statistiques descriptives (taux de clauses signalées, pas une justesse) :")
+        lines += _format_clause_stats(report)
+    return "\n".join(lines)
+
+
+def _format_method(item: MethodEvaluation, min_precision: float) -> list[str]:
+    lines = [f"\n{item.method} — documents évalués {item.nb_scored}/{item.nb_in_split}"]
+    if item.confusion is None:
+        lines.append(f"  aucun seuil sur dev avec précision ≥ {min_precision:.2f} : pas de verdict")
+    else:
+        matrix = item.confusion
+        lines.append(
+            f"  seuil={item.threshold} (choisi sur dev, précision min {min_precision:.2f})  "
+            f"TP={matrix.tp} FP={matrix.fp} FN={matrix.fn} TN={matrix.tn}"
+        )
+        lines.append(
+            f"  précision={_fmt(matrix.precision)} rappel={_fmt(matrix.recall)} "
+            f"F1={_fmt(matrix.f1)} exactitude={_fmt(matrix.accuracy)}"
+        )
+    lines.append(f"  ROC-AUC={_fmt(item.roc_auc)} PR-AUC={_fmt(item.pr_auc)}")
+    for title, groups in (("origine", item.by_origin), ("type de contrat", item.by_contract_type)):
+        if groups:
+            lines.append(f"  par {title} : " + "; ".join(_format_group(g) for g in groups))
+    return lines
+
+
+def _format_group(group: GroupMetrics) -> str:
+    matrix = group.confusion
+    return f"{group.name} (rappel {_fmt(matrix.recall)}, précision {_fmt(matrix.precision)})"
+
+
+def _format_clause_stats(report: EvaluationReport) -> list[str]:
+    totals: dict[tuple[str, str, str], list[int]] = {}
+    for stat in report.clause_stats:
+        key = (str(stat.method), stat.label_dataset.value, stat.clause_type or "sans type")
+        counts = totals.setdefault(key, [0, 0])
+        counts[0] += stat.nb_clauses
+        counts[1] += stat.nb_flagged
+    return [
+        f"  {method} | dossier {label} | {kind} : {flagged}/{total} signalée(s)"
+        for (method, label, kind), (total, flagged) in sorted(totals.items())
+    ]

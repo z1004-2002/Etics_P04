@@ -37,3 +37,7 @@ class NotFoundError(EticsError):
 
 class DetectionRejectedError(EticsError):
     """La réponse d'un détecteur est rejetée pour une clause, avec un motif exploitable."""
+
+
+class EvaluationRefusedError(EticsError):
+    """L'évaluation est refusée : jeu de données incohérent (fuite, classe absente) ou garde-fou."""

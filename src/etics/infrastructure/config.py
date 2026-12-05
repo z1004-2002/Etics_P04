@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     detection_rag_limit: int = 3
     fewshot_k: int = 4
     fewshot_leak_similarity: float = 0.8
+    evaluation_min_precision: float = 0.7
+    dwh_schema: str = "dwh"
     embedding_model: str = "intfloat/multilingual-e5-base"
     data_dir: Path = Path("data")
     log_level: str = "INFO"

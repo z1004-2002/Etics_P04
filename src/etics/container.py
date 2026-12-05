@@ -14,6 +14,7 @@ from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
 from etics.application.llm_detector import LlmRagFewshotDetector
 from etics.application.ports.detection_repository import DetectionRepository, SplitRepository
+from etics.application.ports.evaluation_repository import EvaluationRepository, WarehouseLoader
 from etics.application.ports.llm_client import LLMClient
 from etics.application.ports.repositories import (
     IngestionRepository,
@@ -26,11 +27,13 @@ from etics.application.use_cases.assign_splits import AssignSplits
 from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.compute_quality import ComputeQuality
 from etics.application.use_cases.detect_toxicity import DetectToxicity
+from etics.application.use_cases.evaluate_methods import EvaluateMethods
 from etics.application.use_cases.extract_contract import ExtractContract
 from etics.application.use_cases.ingest_document import IngestDocument
 from etics.application.use_cases.ingest_folder import IngestFolder
 from etics.application.use_cases.inspect_document import InspectDocument
 from etics.application.use_cases.load_legal_reference import LoadLegalReference
+from etics.application.use_cases.load_warehouse import LoadWarehouse
 from etics.application.use_cases.preview_extraction import PreviewExtraction
 from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
@@ -62,6 +65,10 @@ from etics.infrastructure.persistence.document_queries import (
     PostgresDocumentQueries,
     UnconfiguredDocumentQueries,
 )
+from etics.infrastructure.persistence.evaluation_repository import (
+    PostgresEvaluationRepository,
+    PostgresWarehouseLoader,
+)
 from etics.infrastructure.persistence.ingestion_repository import PostgresIngestionRepository
 from etics.infrastructure.persistence.other_repositories import (
     PostgresLegalReferenceRepository,
@@ -69,10 +76,12 @@ from etics.infrastructure.persistence.other_repositories import (
 )
 from etics.infrastructure.persistence.unconfigured import (
     UnconfiguredDetectionRepository,
+    UnconfiguredEvaluationRepository,
     UnconfiguredIngestionRepository,
     UnconfiguredLegalReferenceRepository,
     UnconfiguredSplitRepository,
     UnconfiguredToxicityRepository,
+    UnconfiguredWarehouseLoader,
 )
 from etics.infrastructure.quality_config import load_quality_config
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
@@ -315,3 +324,23 @@ def build_detect_toxicity(settings: Settings, method: DetectionMethod) -> Detect
         detector=_build_document_detector(settings, repository, method),
         policy=MaxLevelPolicy(settings.verdict_threshold_level),
     )
+
+
+def _build_evaluation_repository(settings: Settings) -> EvaluationRepository:
+    engine = _engine_or_none(settings)
+    return PostgresEvaluationRepository(engine) if engine else UnconfiguredEvaluationRepository()
+
+
+def build_evaluate_methods(settings: Settings) -> EvaluateMethods:
+    return EvaluateMethods(
+        repository=_build_evaluation_repository(settings),
+        min_precision=settings.evaluation_min_precision,
+    )
+
+
+def build_load_warehouse(settings: Settings) -> LoadWarehouse:
+    engine = _engine_or_none(settings)
+    loader: WarehouseLoader = UnconfiguredWarehouseLoader()
+    if engine:
+        loader = PostgresWarehouseLoader(engine, settings.dwh_schema)
+    return LoadWarehouse(loader=loader)
