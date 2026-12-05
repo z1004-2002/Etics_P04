@@ -44,19 +44,17 @@ src = ["src", "tests"]
 [tool.ruff.lint]
 # T20 interdit print() ; le module logging est la seule sortie de diagnostic.
 select = ["E", "F", "W", "I", "N", "UP", "B", "C4", "SIM", "RUF", "T20", "PL"]
-ignore = ["PLR2004"]
-
-[tool.ruff.lint.pylint]
-max-args = 3
+# PLR0913 : les ports sont injectés en arguments nommés (*), pas en positionnels.
+ignore = ["PLR2004", "PLR0913"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["PLR0913", "PLR2004"]
+"tests/**" = ["PLR2004"]
 
 [tool.mypy]
 python_version = "3.11"
 strict = true
 mypy_path = "src"
-packages = ["etics"]
+packages = ["etics", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]

@@ -1,0 +1,121 @@
+"""Objets de transfert entre cas d'usage et ports."""
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+from etics.domain.entities import Clause, Contract, Document
+from etics.domain.value_objects import ToxicityLevel, ToxicityType
+
+
+@dataclass(frozen=True)
+class ExtractedText:
+    """Texte brut extrait d'un fichier, avec son empreinte."""
+
+    sha256: str
+    text: str
+    file_format: str
+    nb_pages: int | None = None
+    ocr_used: bool = False
+
+
+@dataclass(frozen=True)
+class AnonymizedText:
+    """Texte dont l'anonymisation a été exécutée (seul `Anonymizer` en produit)."""
+
+    text: str
+
+
+@dataclass(frozen=True)
+class Paragraph:
+    """Paragraphe numéroté (`P1`, `P2`, …)."""
+
+    paragraph_id: str
+    text: str
+
+
+@dataclass(frozen=True)
+class AnonymizedDocument:
+    """Document anonymisé et découpé : la seule entrée admise pour un LLM."""
+
+    text: str
+    paragraphs: tuple[Paragraph, ...]
+
+
+@dataclass(frozen=True)
+class ChatMessage:
+    role: str
+    content: str
+
+
+@dataclass(frozen=True)
+class ContractExtraction:
+    """Résultat de l'extraction : clauses (texte reconstruit par le code) et champs du contrat."""
+
+    clauses: tuple[Clause, ...]
+    contract: Contract
+    details: Mapping[str, Any] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class IngestedDocument:
+    """Ensemble persisté de façon atomique."""
+
+    document: Document
+    clauses: tuple[Clause, ...]
+    contract: Contract
+
+
+@dataclass(frozen=True)
+class IngestRequest:
+    path: Path
+    label_dataset: str | None = None
+
+
+class IngestStatus(StrEnum):
+    ACCEPTED = "accepte"
+    DUPLICATE = "doublon"
+    REJECTED = "rejete"
+
+
+@dataclass(frozen=True)
+class IngestOutcome:
+    status: IngestStatus
+    document_id: int | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class ClauseDetection:
+    """Sortie d'un détecteur de clause, avant rattachement à une clause persistée."""
+
+    toxicity_type: ToxicityType
+    level: ToxicityLevel
+    justification: str
+    cited_sources: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class DocumentScore:
+    """Score de document produit par un classifieur de niveau document."""
+
+    score: float
+    is_toxic: bool
+
+
+@dataclass(frozen=True)
+class VectorItem:
+    item_id: str
+    embedding: tuple[float, ...]
+    text: str
+    metadata: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class VectorHit:
+    item_id: str
+    text: str
+    score: float
+    metadata: Mapping[str, str] = field(default_factory=dict)

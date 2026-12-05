@@ -1,0 +1,16 @@
+"""Port du client LLM."""
+
+from collections.abc import Sequence
+from typing import Any, Protocol
+
+from etics.application.dto import ChatMessage
+
+
+class LLMClient(Protocol):
+    model_id: str
+
+    def generate_structured(
+        self, messages: Sequence[ChatMessage], schema: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Réponse JSON conforme à `schema` (temperature=0)."""
+        ...
