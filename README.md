@@ -96,3 +96,7 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 - Le LLM n'écrit jamais le texte d'une clause et ne calcule rien.
 - Aucun seuil légal en dur : tout vient d'une donnée de référence sourcée ou d'un paramètre.
 - `data/`, `dataset/`, `legal/` et `.env` ne sont jamais commités.
+
+## Aperçu visuel du front (sans API)
+
+`make ui` sert les écrans de l'export Claude Design (`frontend/design/`, jamais modifié) avec une barre de navigation, sur http://localhost:8080 (`/documents`, `/document`, `/contrat`, `/desaccords`, `/metriques`, `/droit`, `/import`, `/etats`, `/base`, `/entrepot`). Les données affichées sont celles de la maquette : le branchement à `/api/v1` viendra avec M10 et M18.

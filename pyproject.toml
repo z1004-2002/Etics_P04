@@ -30,6 +30,7 @@ dev = [
     "import-linter>=2.0",
     "pre-commit>=3.7",
     "types-pyyaml>=6",
+    "httpx>=0.27",  # requis par le TestClient de FastAPI
 ]
 
 [project.scripts]
