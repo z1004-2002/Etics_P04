@@ -17,6 +17,21 @@ make check     # ruff + mypy --strict + import-linter + pytest (hors tests d'int
 
 Les versions résolues sont figées dans `requirements-lock.txt`.
 
+### Premier parcours (sans base ni clé Groq)
+
+```bash
+make install && make check
+.venv/bin/etics ingest tests/fixtures --dry-run   # liste les fichiers, estime les appels, n'appelle rien
+```
+
+Pour un parcours complet : `cp .env.example .env` (renseigner `DATABASE_URL`, `GROQ_API_KEY`, ou `LLM_BACKEND=stub`), puis `make db-init`, `etics ingest dataset --dry-run`, `etics ingest dataset`, `etics dataset split`, `etics detect …`, `etics evaluate --split dev`, `etics load-warehouse`, `make api`.
+
+## Documentation
+
+- [docs/api.md](docs/api.md) : guide de l'API pour le front ; [docs/openapi.json](docs/openapi.json) : contrat.
+- [docs/adr/](docs/adr/) : décisions d'architecture (Clean Architecture, ingestion LLM avec garde-fous, table de toxicité unique).
+- [docs/architecture/](docs/architecture/) : diagrammes fournis par l'équipe.
+
 ## Organisation du dépôt
 
 | Dossier | Contenu |
@@ -75,7 +90,7 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M8 | découpage provisoire, détection niveaux 1 à 3, `etics detect`, `etics train-classifier` | fait |
 | M9 | évaluation au niveau document, entrepôt, `etics evaluate`, `etics load-warehouse` | fait |
 | M10 | API HTTP `/api/v1` (documents, clauses, verdict, relecture, métriques, import) | fait |
-| M11 | documentation | à venir |
+| M11 | documentation (README, `docs/api.md`, ADR) | fait |
 
 ## Extraction et anonymisation (M4)
 
@@ -142,7 +157,7 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 | `POST /api/v1/documents?filename=&mode=reel\|simulation&analyze=true` | import (corps brut du fichier) puis ingestion |
 | `GET /api/v1/health` | base et limites LLM configurées |
 
-Erreurs : `{"error": {"code": "...", "message": "..."}}`. Les résultats portent `source`, `modele`, `prompt_version`. CORS : `CORS_ORIGINS` (vide = désactivé). `POST /chat` viendra avec M19.
+Erreurs : `{"error": {"code": "...", "message": "..."}}`. Les résultats portent `source`, `modele`, `prompt_version`. CORS : `CORS_ORIGINS` (vide = désactivé). `POST /chat` viendra avec M19. Guide détaillé : [docs/api.md](docs/api.md).
 
 ## Ingestion d'un dossier (M6)
 

@@ -47,4 +47,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - `make api` (port 8001) · `make openapi` (`docs/openapi.json`) · `make ui` (aperçu visuel, port 8080).
 
 ## État
-- M0 à M10 (détection, split provisoire 80/10/10, évaluation, entrepôt `dwh`, API `/api/v1`) réalisés. Prochain module : M11 (documentation).
+- M0 à M11 (phase 1 : squelette complet, documentation incluse) réalisés. Prochaine étape : « phase 1 validée » par l’équipe, puis M12.
