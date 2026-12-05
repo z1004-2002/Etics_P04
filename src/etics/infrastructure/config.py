@@ -14,6 +14,7 @@ class Settings(BaseSettings):
 
     database_url: str = ""
     groq_api_key: str = ""
+    llm_backend: Literal["groq", "stub"] = "groq"
     groq_model_ingestion: str = "openai/gpt-oss-20b"
     groq_model_detection: str = "openai/gpt-oss-120b"
     groq_model_chat: str = "openai/gpt-oss-20b"

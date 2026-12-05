@@ -49,7 +49,7 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `pytest -m integration` | tests PostgreSQL (schéma temporaire ; ignorés sans `DATABASE_URL`) | M3 |
 | `etics inspect <fichier>` | affiche les paragraphes numérotés (texte anonymisé) | M4 |
 | `etics extract <fichier> [--dry-run]` | extraction LLM (clauses + champs), sans base | M5 |
-| `etics ingest` | ingestion complète | M6 |
+| `etics ingest <dossier> [--dry-run]` | ingestion complète : l'étiquette est le dossier parent ; rapport (acceptés, rejetés + motifs) | M6 |
 | `etics reference load / search` | référentiel juridique | M7 |
 | `etics detect`, `etics train-classifier`, `etics evaluate` | détection et évaluation | M8–M9 |
 | `make api`, `make openapi` | API HTTP | M10 |
@@ -64,7 +64,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M3 | persistance PostgreSQL | fait |
 | M4 | extraction PDF/DOCX/TXT, nettoyage, anonymisation, paragraphes, `etics inspect` | fait |
 | M5 | client Groq (cache, 429, plafonds), extraction LLM validée par le code, `etics extract` | fait |
-| M6–M11 | qualité, référentiel, détection, évaluation, API, documentation | à venir |
+| M6 | contrôles qualité, ingestion de dossier, étiquette = dossier parent, `etics ingest` | fait |
+| M7–M11 | référentiel, détection, évaluation, API, documentation | à venir |
 
 ## Extraction et anonymisation (M4)
 
@@ -79,6 +80,14 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 - Sobriété : un appel par document (par morceaux si très long), cache disque (`LLM_CACHE_DIR`), plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`, limiteur `GROQ_TOKENS_PER_MINUTE`, journal des jetons `token_usage.jsonl` (sans texte de contrat). Toujours commencer par `--dry-run`.
 - Prompt versionné : `prompts/extraction_v1.md`. Modèle : `GROQ_MODEL_INGESTION` (ex. `llama-3.1-8b-instant`). Clé : `GROQ_API_KEY` dans `.env`.
 - `GROQ_STRUCTURED_MODE` : `json_object` (défaut, JSON libre, schéma injecté dans le prompt ; pour `llama-3.1-8b-instant`) ou `json_schema` (sortie contrainte, modèles qui le supportent). Dans les deux cas, c'est la validation du code qui fait foi.
+
+## Ingestion d'un dossier (M6)
+
+- `dataset/toxique/` et `dataset/non_toxique/` : le nom du dossier parent donne `label_dataset` (`LABEL_FOLDERS`, stocké avec `label_source = dossier`). Dossier inconnu : étiquette vide et avertissement.
+- Un même `sha256` dans les deux dossiers : rejet bloquant. Relancer ne crée aucun doublon.
+- Contrôles qualité (`config/quality.yaml`) : champs manquants et mentions obligatoires par type de contrat (**listes vides tant que l'équipe ne les renseigne pas**), valeurs hors plage et citations introuvables (bloquants : le document n'est pas chargé), complétude. Les rejets sont dans le rapport affiché ; seuls les documents acceptés écrivent dans `controle_qualite`.
+- Plafond LLM atteint : arrêt propre, fichiers restants « non traité ».
+- `LLM_BACKEND=stub` : client hors ligne, une clause par « Article », aucun champ. Sert à tester le flux ; ne donne pas de résultats exploitables.
 
 ## Garde-fous
 

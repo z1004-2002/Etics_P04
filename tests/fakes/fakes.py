@@ -12,11 +12,12 @@ from etics.application.dto import (
     ChatMessage,
     ContractExtraction,
     ExtractedText,
+    ExtractionPlan,
     IngestedDocument,
     Paragraph,
     PromptTemplate,
 )
-from etics.application.errors import ExtractionRejectedError
+from etics.application.errors import ExtractionRejectedError, TextExtractionError
 
 
 class FakeLLMClient:
@@ -42,9 +43,13 @@ class FakeTextExtractor:
 
     def extract(self, path: Path) -> ExtractedText:
         raw = path.read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise TextExtractionError(f"Fichier illisible : {path.name}") from error
         return ExtractedText(
             sha256=hashlib.sha256(raw).hexdigest(),
-            text=raw.decode("utf-8"),
+            text=text,
             file_format=path.suffix.lstrip("."),
             nb_pages=1,
         )
@@ -74,13 +79,22 @@ class FakeContractExtractor:
     """Renvoie une extraction préparée, ou lève un rejet ; garde les documents reçus."""
 
     def __init__(
-        self, extraction: ContractExtraction | None = None, rejection: str | None = None
+        self,
+        extraction: ContractExtraction | None = None,
+        rejection: str | None = None,
+        *,
+        fail_after: int | None = None,
+        failure: Exception | None = None,
     ) -> None:
         self._extraction = extraction
         self._rejection = rejection
+        self._fail_after = fail_after
+        self._failure = failure
         self.received: list[AnonymizedDocument] = []
 
     def extract_from(self, document: AnonymizedDocument) -> ContractExtraction:
+        if self._failure is not None and len(self.received) >= (self._fail_after or 0):
+            raise self._failure
         self.received.append(document)
         if self._rejection is not None:
             raise ExtractionRejectedError(self._rejection)
@@ -115,3 +129,17 @@ class FixedClock:
 class FakePromptProvider:
     def load(self, name: str) -> PromptTemplate:
         return PromptTemplate(version=name, text="Prompt de test.")
+
+
+class FakeInventory:
+    """Liste les fichiers `.txt` du dossier, triés."""
+
+    def list_documents(self, folder: Path) -> list[Path]:
+        return sorted(folder.rglob("*.txt"))
+
+
+class FakePlanner:
+    """Estimation fixe : un appel et 100 jetons par document."""
+
+    def plan(self, document: AnonymizedDocument) -> ExtractionPlan:
+        return ExtractionPlan("fake-model", 1, 0, 100)

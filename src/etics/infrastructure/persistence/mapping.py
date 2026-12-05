@@ -113,6 +113,19 @@ def assessment_from_row(row: Mapping[str, Any]) -> ToxicityAssessment:
     )
 
 
+def finding_params(ingested: IngestedDocument, document_id: int) -> list[dict[str, Any]]:
+    return [
+        {
+            "document_id": document_id,
+            "dimension": finding.dimension,
+            "regle": finding.rule,
+            "severite": finding.severity,
+            "message": finding.message,
+        }
+        for finding in ingested.findings
+    ]
+
+
 def ingested_clauses(ingested: IngestedDocument, document_id: int) -> list[dict[str, Any]]:
     return [clause_params(clause, document_id) for clause in ingested.clauses]
 

@@ -23,3 +23,4 @@ legal/*
 # Front : artefacts générés
 node_modules/
 frontend/app/dist/
+.import_linter_cache/

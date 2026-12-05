@@ -1,0 +1,22 @@
+# Configuration des contrôles qualité (M6). Modifiable par l'équipe, sans toucher au code.
+
+# Champs du contrat (noms de l'entité `Contract`) dont le taux de remplissage donne `completude_pct`.
+tracked_fields:
+  - employer_name
+  - job_title
+  - start_date
+  - trial_period_days
+  - notice_days
+  - weekly_hours
+  - paid_leave_days
+  - monthly_gross_full_time
+
+# Mentions obligatoires par type de contrat : liste de champs de `Contract` dont l'absence
+# produit un avertissement. VOLONTAIREMENT VIDE : aucune règle juridique n'est inventée ici ;
+# l'équipe la renseigne (M12) à partir du droit applicable.
+mandatory_mentions:
+  CDI: []
+  CDD: []
+  stage: []
+  alternance: []
+  temps_partiel: []

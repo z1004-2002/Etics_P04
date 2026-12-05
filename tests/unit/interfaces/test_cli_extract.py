@@ -13,6 +13,8 @@ runner = CliRunner()
 def isolated_llm(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("LLM_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setenv("GROQ_API_KEY", "")
+    monkeypatch.setenv("GROQ_MODEL_INGESTION", "openai/gpt-oss-20b")
+    monkeypatch.setenv("LLM_BACKEND", "groq")
 
 
 def test_dry_run_shows_model_calls_and_tokens_without_any_call(tmp_path: Path) -> None:

@@ -39,6 +39,12 @@ _INSERT_CONTRACT = text(
         :ratio_smic, :statut_chiffrage, :completude_pct, CAST(:details AS jsonb))
     """
 )
+_INSERT_FINDING = text(
+    """
+    INSERT INTO controle_qualite (entite, entite_id, dimension, regle, severite, message)
+    VALUES ('document', :document_id, :dimension, :regle, :severite, :message)
+    """
+)
 _FIND_BY_SHA256 = text("SELECT document_id FROM document WHERE sha256 = :sha256")
 
 
@@ -68,4 +74,6 @@ class PostgresIngestionRepository:
             connection.execute(
                 _INSERT_CONTRACT, mapping.contract_params(ingested.contract, document_id)
             )
+            if ingested.findings:
+                connection.execute(_INSERT_FINDING, mapping.finding_params(ingested, document_id))
             return document_id

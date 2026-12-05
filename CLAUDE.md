@@ -33,6 +33,7 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Sobriété LLM : un appel par document, `--dry-run`, cache, plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`.
 - `data/`, `.env` et tout contrat réel : ignorés par git, jamais copiés dans `tests/` (fixtures synthétiques).
 - `README.md` évolutif : le mettre à jour à la fin de chaque module (avancement, commandes, configuration).
+- Avant tout commit : vérifier `git status` (jamais `git add -A` à l'aveugle) ; `tests/unit/test_no_real_contract_in_tests.py` détecte une copie de contrat de `dataset/` dans `tests/`.
 - Aucune dépendance ajoutée sans justification en une phrase.
 
 ## Disposition des données (écart assumé avec le cahier des charges)
@@ -46,4 +47,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
 
 ## État
-- M0 à M5 (Groq + extraction LLM) réalisés. Prochain module : M6 (contrôles qualité et chargement, `etics ingest`).
+- M0 à M6 (qualité + `etics ingest`) réalisés. Prochain module : M7 (référentiel juridique et recherche vectorielle).

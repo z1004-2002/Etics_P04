@@ -21,3 +21,7 @@ class LLMUnavailableError(EticsError):
 
 class LLMResponseError(EticsError):
     """La réponse du LLM n'est pas un JSON exploitable."""
+
+
+class ConfigurationError(EticsError):
+    """Un paramètre ou un fichier de configuration est manquant ou invalide."""

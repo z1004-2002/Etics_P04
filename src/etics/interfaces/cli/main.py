@@ -7,8 +7,13 @@ from typing import Annotated, Any
 
 import typer
 
-from etics.application.dto import ContractExtraction, ExtractionPlan
-from etics.container import build_inspect_document, build_preview_extraction, load_settings
+from etics.application.dto import ContractExtraction, ExtractionPlan, IngestReport, IngestStatus
+from etics.container import (
+    build_ingest_folder,
+    build_inspect_document,
+    build_preview_extraction,
+    load_settings,
+)
 from etics.domain.errors import EticsError
 from etics.logging_config import configure_logging
 
@@ -57,6 +62,38 @@ def extract(
             typer.echo(_format_extraction(use_case.execute(file)))
     except EticsError as error:
         raise _fail(error) from error
+
+
+@app.command()
+def ingest(
+    folder: Annotated[Path, typer.Argument(exists=True, file_okay=False, help="Dossier")],
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Estime sans appeler le LLM")] = False,
+) -> None:
+    """Ingère un dossier ; l'étiquette est le nom du dossier parent (LABEL_FOLDERS)."""
+    try:
+        report = build_ingest_folder(load_settings()).execute(folder, dry_run=dry_run)
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_ingest_report(report))
+
+
+def _format_ingest_report(report: IngestReport) -> str:
+    lines = [f"{item.status.value:<10} {item.path}" for item in report.items]
+    lines += [f"  ! {item.path.name} : {item.warning}" for item in report.items if item.warning]
+    lines += [
+        f"  ✗ {item.path.name} : {item.reason}"
+        for item in report.items
+        if item.status in (IngestStatus.REJECTED, IngestStatus.NOT_PROCESSED)
+    ]
+    counts = ", ".join(f"{s.value}={report.count(s)}" for s in IngestStatus if report.count(s))
+    lines.append(f"Total : {len(report.items)} fichier(s) — {counts or 'aucun'}")
+    if report.dry_run:
+        lines.append(
+            f"[dry-run] modèle={report.model_id} appels≤{report.nb_calls} "
+            f"(déjà en cache : {report.nb_cached}) jetons d'entrée estimés≈"
+            f"{report.estimated_prompt_tokens} — aucun appel effectué, base non consultée"
+        )
+    return "\n".join(lines)
 
 
 def _format_plan(plan: ExtractionPlan) -> str:

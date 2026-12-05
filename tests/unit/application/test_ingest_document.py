@@ -1,9 +1,11 @@
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 
 from etics.application.dto import ContractExtraction, IngestRequest, IngestStatus
+from etics.application.use_cases.compute_quality import ComputeQuality, QualityConfig
 from etics.application.use_cases.ingest_document import IngestDocument
 from etics.domain.entities import Clause, Contract
 from etics.domain.value_objects import ContractType, LabelDataset
@@ -18,6 +20,7 @@ from tests.fakes.fakes import (
 
 CONTRACT_TEXT = "Contrat de Jean Dupont\nPériode d'essai de 2 mois"
 MOMENT = datetime(2026, 1, 1, 12, 0)
+TRACKED = ("trial_period_days", "job_title")
 
 
 def make_extraction() -> ContractExtraction:
@@ -35,6 +38,7 @@ class Setup:
             anonymizer=self.anonymizer,
             splitter=FakeParagraphSplitter(),
             contract_extractor=extractor,
+            quality=ComputeQuality(config=QualityConfig(TRACKED, {})),
             repository=self.repository,
             clock=FixedClock(MOMENT),
         )
@@ -50,7 +54,7 @@ def contract_file(tmp_path: Path) -> Path:
 def test_ingest_accepts_and_stores_document_clauses_and_contract(contract_file: Path) -> None:
     setup = Setup(FakeContractExtractor(make_extraction()))
 
-    outcome = setup.use_case.execute(IngestRequest(contract_file, label_dataset="toxique"))
+    outcome = setup.use_case.execute(IngestRequest(contract_file, label_dataset=LabelDataset.TOXIC))
 
     assert outcome.status is IngestStatus.ACCEPTED
     assert outcome.document_id is not None
@@ -121,7 +125,33 @@ def test_rejected_extraction_is_reported_with_reason_and_not_stored(contract_fil
 def test_unknown_label_is_stored_as_none(contract_file: Path) -> None:
     setup = Setup(FakeContractExtractor(make_extraction()))
 
-    outcome = setup.use_case.execute(IngestRequest(contract_file, label_dataset=None))
+    outcome = setup.use_case.execute(IngestRequest(contract_file))
 
     assert outcome.document_id is not None
     assert setup.repository.saved[outcome.document_id].document.label_dataset is None
+
+
+def test_completeness_and_findings_are_stored_with_the_document(contract_file: Path) -> None:
+    setup = Setup(FakeContractExtractor(make_extraction()))
+
+    outcome = setup.use_case.execute(IngestRequest(contract_file))
+
+    assert outcome.document_id is not None
+    stored = setup.repository.saved[outcome.document_id]
+    assert stored.contract.completeness_pct == Decimal("50.00")  # essai renseigné, poste absent
+    assert [f.rule for f in stored.findings if f.rule == "champ_manquant"] == ["champ_manquant"]
+
+
+def test_blocking_quality_finding_rejects_the_document_without_loading_it(
+    contract_file: Path,
+) -> None:
+    bad = ContractExtraction(
+        clauses=(Clause(position=1, text="x"),), contract=Contract(weekly_hours=Decimal(200))
+    )
+    setup = Setup(FakeContractExtractor(bad))
+
+    outcome = setup.use_case.execute(IngestRequest(contract_file))
+
+    assert outcome.status is IngestStatus.REJECTED
+    assert "valeur_hors_plage" in (outcome.reason or "")
+    assert setup.repository.saved == {}

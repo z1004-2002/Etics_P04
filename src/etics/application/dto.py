@@ -2,12 +2,13 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from decimal import Decimal
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
 from etics.domain.entities import Clause, Contract, Document
-from etics.domain.value_objects import ContractType, ToxicityLevel, ToxicityType
+from etics.domain.value_objects import ContractType, LabelDataset, ToxicityLevel, ToxicityType
 
 
 @dataclass(frozen=True)
@@ -67,18 +68,21 @@ class IngestedDocument:
     document: Document
     clauses: tuple[Clause, ...]
     contract: Contract
+    findings: tuple["QualityFinding", ...] = ()
 
 
 @dataclass(frozen=True)
 class IngestRequest:
     path: Path
-    label_dataset: str | None = None
+    label_dataset: LabelDataset | None = None
 
 
 class IngestStatus(StrEnum):
     ACCEPTED = "accepte"
     DUPLICATE = "doublon"
     REJECTED = "rejete"
+    PLANNED = "planifie"
+    NOT_PROCESSED = "non_traite"
 
 
 @dataclass(frozen=True)
@@ -149,3 +153,54 @@ class ExtractionPlan:
     nb_calls: int
     nb_cached: int
     estimated_prompt_tokens: int
+
+
+@dataclass(frozen=True)
+class QualityFinding:
+    """Constat qualité avant rattachement à un document persisté (pas encore d'identifiant)."""
+
+    dimension: str
+    rule: str
+    severity: str
+    message: str
+
+    @property
+    def is_blocking(self) -> bool:
+        return self.severity == "bloquant"
+
+
+@dataclass(frozen=True)
+class QualityReport:
+    findings: tuple[QualityFinding, ...]
+    completeness_pct: Decimal | None
+
+    @property
+    def blocking(self) -> tuple[QualityFinding, ...]:
+        return tuple(f for f in self.findings if f.is_blocking)
+
+
+@dataclass(frozen=True)
+class IngestItem:
+    """Résultat pour un fichier d'un dossier."""
+
+    path: Path
+    label_dataset: LabelDataset | None
+    status: IngestStatus
+    document_id: int | None = None
+    reason: str | None = None
+    warning: str | None = None
+
+
+@dataclass(frozen=True)
+class IngestReport:
+    """Rapport d'ingestion d'un dossier ; en `dry_run`, les totaux sont des estimations."""
+
+    items: tuple[IngestItem, ...]
+    dry_run: bool = False
+    model_id: str = ""
+    nb_calls: int = 0
+    nb_cached: int = 0
+    estimated_prompt_tokens: int = 0
+
+    def count(self, status: IngestStatus) -> int:
+        return sum(1 for item in self.items if item.status is status)

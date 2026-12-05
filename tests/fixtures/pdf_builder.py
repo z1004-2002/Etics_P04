@@ -31,6 +31,50 @@ SYNTHETIC_CONTRACT_PAGES: tuple[tuple[str, ...], ...] = (
 )
 
 
+def _contract_pages(employer: str, salary: str, trial: str) -> tuple[tuple[str, ...], ...]:
+    header = f"{employer} - Contrat de travail"
+    return (
+        (
+            header,
+            "CONTRAT DE TRAVAIL",
+            f"Entre la societe {employer} et le salarie.",
+            "Article 1 - Fonctions",
+            "Le salarie exerce les fonctions de technicien.",
+            "Page 1 / 2",
+        ),
+        (
+            header,
+            "Article 2 - Remuneration",
+            salary,
+            "Article 3 - Periode d'essai",
+            trial,
+            "Page 2 / 2",
+        ),
+    )
+
+
+SYNTHETIC_FOLDER_CONTRACTS: dict[str, tuple[tuple[str, ...], ...]] = {
+    "toxique/contrat_a.pdf": _contract_pages(
+        "Alpha SARL", "Le salaire est fixe a 1 500 euros par mois.", "Essai de six mois."
+    ),
+    "toxique/contrat_b.pdf": _contract_pages(
+        "Beta SAS", "Le salaire depend des objectifs fixes unilateralement.", "Essai de trois mois."
+    ),
+    "non_toxique/contrat_c.pdf": _contract_pages(
+        "Gamma SA", "Le salaire est de 2 200 euros brut par mois.", "Essai de deux mois."
+    ),
+}
+
+
+def write_synthetic_folder(root: Path) -> Path:
+    """Crée `toxique/` et `non_toxique/` avec trois contrats synthétiques distincts."""
+    for relative, pages in SYNTHETIC_FOLDER_CONTRACTS.items():
+        target = root / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(build_pdf(pages))
+    return root
+
+
 def _escape(text: str) -> bytes:
     raw = text.encode("cp1252", errors="replace")
     return raw.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
@@ -84,3 +128,4 @@ def write_synthetic_contract(path: Path) -> Path:
 
 if __name__ == "__main__":
     write_synthetic_contract(Path(__file__).parent / "contrat_cdi_synthetique.pdf")
+    write_synthetic_folder(Path(__file__).parent)
