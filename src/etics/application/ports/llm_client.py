@@ -14,3 +14,7 @@ class LLMClient(Protocol):
     ) -> dict[str, Any]:
         """Réponse JSON conforme à `schema` (temperature=0)."""
         ...
+
+    def is_cached(self, messages: Sequence[ChatMessage], schema: dict[str, Any]) -> bool:
+        """Vrai si la réponse est déjà en cache (aucun appel ne serait fait)."""
+        ...

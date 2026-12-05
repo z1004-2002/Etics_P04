@@ -46,4 +46,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
 
 ## État
-- M0 à M4 (extraction de fichiers) réalisés. Prochain module : M5 (Groq et extraction pilotée par le LLM).
+- M0 à M5 (Groq + extraction LLM) réalisés. Prochain module : M6 (contrôles qualité et chargement, `etics ingest`).

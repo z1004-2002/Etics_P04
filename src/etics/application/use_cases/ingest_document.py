@@ -61,6 +61,7 @@ class IngestDocument:
             file_format=extracted.file_format,
             text_clean=anonymized.text,
             label_dataset=LabelDataset(request.label_dataset) if request.label_dataset else None,
+            contract_type=extraction.contract_type,
             nb_pages=extracted.nb_pages,
             ocr_used=extracted.ocr_used,
             collected_at=self._clock.now(),

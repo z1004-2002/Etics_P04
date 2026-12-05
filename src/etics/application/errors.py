@@ -9,3 +9,15 @@ class ExtractionRejectedError(EticsError):
 
 class TextExtractionError(EticsError):
     """Le texte d'un fichier n'a pas pu être extrait (format, fichier vide ou illisible)."""
+
+
+class LLMBudgetExceededError(EticsError):
+    """Un plafond (`LLM_MAX_CALLS_PER_RUN` ou `LLM_TOKEN_BUDGET`) est atteint."""
+
+
+class LLMUnavailableError(EticsError):
+    """Le service LLM reste indisponible après les reprises autorisées."""
+
+
+class LLMResponseError(EticsError):
+    """La réponse du LLM n'est pas un JSON exploitable."""

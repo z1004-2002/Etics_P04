@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from etics.domain.entities import Clause, Contract, Document
-from etics.domain.value_objects import ToxicityLevel, ToxicityType
+from etics.domain.value_objects import ContractType, ToxicityLevel, ToxicityType
 
 
 @dataclass(frozen=True)
@@ -56,6 +56,7 @@ class ContractExtraction:
 
     clauses: tuple[Clause, ...]
     contract: Contract
+    contract_type: ContractType | None = None
     details: Mapping[str, Any] = field(default_factory=dict)
 
 
@@ -130,3 +131,21 @@ class InspectionReport:
     nb_pages: int | None
     ocr_used: bool
     paragraphs: tuple[Paragraph, ...]
+
+
+@dataclass(frozen=True)
+class PromptTemplate:
+    """Prompt versionné (ex. `extraction_v1`)."""
+
+    version: str
+    text: str
+
+
+@dataclass(frozen=True)
+class ExtractionPlan:
+    """Simulation (`--dry-run`) : ce qu'une extraction coûterait, sans appeler le LLM."""
+
+    model_id: str
+    nb_calls: int
+    nb_cached: int
+    estimated_prompt_tokens: int

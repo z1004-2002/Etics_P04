@@ -6,7 +6,7 @@ import pytest
 from etics.application.dto import ContractExtraction, IngestRequest, IngestStatus
 from etics.application.use_cases.ingest_document import IngestDocument
 from etics.domain.entities import Clause, Contract
-from etics.domain.value_objects import LabelDataset
+from etics.domain.value_objects import ContractType, LabelDataset
 from tests.fakes.fakes import (
     FakeAnonymizer,
     FakeContractExtractor,
@@ -59,6 +59,18 @@ def test_ingest_accepts_and_stores_document_clauses_and_contract(contract_file: 
     assert stored.document.collected_at == MOMENT
     assert stored.contract.trial_period_days == 60
     assert len(stored.clauses) == 1
+
+
+def test_contract_type_from_extraction_is_stored_on_the_document(contract_file: Path) -> None:
+    extraction = ContractExtraction(
+        clauses=(Clause(position=1, text="x"),), contract=Contract(), contract_type=ContractType.CDD
+    )
+    setup = Setup(FakeContractExtractor(extraction))
+
+    outcome = setup.use_case.execute(IngestRequest(contract_file))
+
+    assert outcome.document_id is not None
+    assert setup.repository.saved[outcome.document_id].document.contract_type is ContractType.CDD
 
 
 def test_llm_stage_only_sees_anonymized_numbered_paragraphs(contract_file: Path) -> None:

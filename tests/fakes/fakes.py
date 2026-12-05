@@ -14,6 +14,7 @@ from etics.application.dto import (
     ExtractedText,
     IngestedDocument,
     Paragraph,
+    PromptTemplate,
 )
 from etics.application.errors import ExtractionRejectedError
 
@@ -31,6 +32,9 @@ class FakeLLMClient:
     ) -> dict[str, Any]:
         self.calls.append(messages)
         return self._responses.pop(0)
+
+    def is_cached(self, messages: Sequence[ChatMessage], schema: dict[str, Any]) -> bool:
+        return False
 
 
 class FakeTextExtractor:
@@ -106,3 +110,8 @@ class FixedClock:
 
     def now(self) -> datetime:
         return self._moment
+
+
+class FakePromptProvider:
+    def load(self, name: str) -> PromptTemplate:
+        return PromptTemplate(version=name, text="Prompt de test.")

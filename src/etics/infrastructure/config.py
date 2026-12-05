@@ -1,7 +1,7 @@
 """Configuration par variables d'environnement (annexe B)."""
 
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
@@ -17,6 +17,7 @@ class Settings(BaseSettings):
     groq_model_ingestion: str = "openai/gpt-oss-20b"
     groq_model_detection: str = "openai/gpt-oss-120b"
     groq_model_chat: str = "openai/gpt-oss-20b"
+    groq_structured_mode: Literal["json_schema", "json_object"] = "json_object"
     groq_max_retries: int = 5
     groq_tokens_per_minute: int = 6000
     llm_max_calls_per_run: int = 200

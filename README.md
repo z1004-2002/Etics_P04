@@ -48,7 +48,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `make db-init` | créer les 6 tables et la vue (idempotent, ne supprime rien) | M3 |
 | `pytest -m integration` | tests PostgreSQL (schéma temporaire ; ignorés sans `DATABASE_URL`) | M3 |
 | `etics inspect <fichier>` | affiche les paragraphes numérotés (texte anonymisé) | M4 |
-| `etics extract`, `etics ingest` | extraction LLM et ingestion | M5–M6 |
+| `etics extract <fichier> [--dry-run]` | extraction LLM (clauses + champs), sans base | M5 |
+| `etics ingest` | ingestion complète | M6 |
 | `etics reference load / search` | référentiel juridique | M7 |
 | `etics detect`, `etics train-classifier`, `etics evaluate` | détection et évaluation | M8–M9 |
 | `make api`, `make openapi` | API HTTP | M10 |
@@ -62,13 +63,22 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M2 | ports, DTO, `IngestDocument` | fait |
 | M3 | persistance PostgreSQL | fait |
 | M4 | extraction PDF/DOCX/TXT, nettoyage, anonymisation, paragraphes, `etics inspect` | fait |
-| M5–M11 | LLM, qualité, référentiel, détection, évaluation, API, documentation | à venir |
+| M5 | client Groq (cache, 429, plafonds), extraction LLM validée par le code, `etics extract` | fait |
+| M6–M11 | qualité, référentiel, détection, évaluation, API, documentation | à venir |
 
 ## Extraction et anonymisation (M4)
 
 - Formats : PDF (pdfplumber), DOCX (python-docx), TXT. L'OCR Tesseract (`fra+eng`) est optionnel (`OCR_ENABLED=true`) et ne s'applique qu'aux pages sans texte.
 - Nettoyage limité à : lignes répétées en tête/pied de page, mots coupés par un tiret, espaces, regroupement en paragraphes.
 - Anonymisation par expressions régulières : e-mails, téléphones français, IBAN, numéros de sécurité sociale, noms précédés d'une civilité. **Non couverts** : adresses postales, dates de naissance, noms sans civilité.
+
+## Extraction par LLM (M5)
+
+- Le LLM reçoit **uniquement** le texte anonymisé, en paragraphes numérotés ; il renvoie des listes d'identifiants (`P4`, `P5`) et des champs avec citation exacte. Le texte des clauses est reconstruit par le code ; salaire, taux horaire et statut de chiffrage sont calculés par le code.
+- Validation par le code : schéma, paragraphes existants, citation retrouvée dans le texte, plausibilité ; une réparation, sinon rejet motivé.
+- Sobriété : un appel par document (par morceaux si très long), cache disque (`LLM_CACHE_DIR`), plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`, limiteur `GROQ_TOKENS_PER_MINUTE`, journal des jetons `token_usage.jsonl` (sans texte de contrat). Toujours commencer par `--dry-run`.
+- Prompt versionné : `prompts/extraction_v1.md`. Modèle : `GROQ_MODEL_INGESTION` (ex. `llama-3.1-8b-instant`). Clé : `GROQ_API_KEY` dans `.env`.
+- `GROQ_STRUCTURED_MODE` : `json_object` (défaut, JSON libre, schéma injecté dans le prompt ; pour `llama-3.1-8b-instant`) ou `json_schema` (sortie contrainte, modèles qui le supportent). Dans les deux cas, c'est la validation du code qui fait foi.
 
 ## Garde-fous
 
