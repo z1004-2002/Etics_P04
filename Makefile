@@ -7,7 +7,7 @@ PY := $(BIN)/python
 install:
 	python3 -m venv $(VENV)
 	$(PY) -m pip install --upgrade pip
-	$(PY) -m pip install -e ".[dev]"
+	$(PY) -m pip install -e ".[dev,db]"
 	$(BIN)/pre-commit install || true
 
 lint:
@@ -25,9 +25,9 @@ format:
 	$(BIN)/ruff check --fix .
 	$(BIN)/ruff format .
 
-# Cibles livrées par les modules suivants.
+# Cibles livrées par les modules suivants (db-init : M3).
 db-init:
-	@echo "TODO(M3): appliquer sql/schema_bd.sql sur DATABASE_URL" >&2; exit 1
+	$(PY) -m etics.infrastructure.persistence.database
 
 api:
 	@echo "TODO(M10): lancer l'API FastAPI" >&2; exit 1

@@ -32,6 +32,7 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Splits par document, stratifiés, groupés par quasi-doublons ; jamais de few-shot issu de `dev`/`test`.
 - Sobriété LLM : un appel par document, `--dry-run`, cache, plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`.
 - `data/`, `.env` et tout contrat réel : ignorés par git, jamais copiés dans `tests/` (fixtures synthétiques).
+- `README.md` évolutif : le mettre à jour à la fin de chaque module (avancement, commandes, configuration).
 - Aucune dépendance ajoutée sans justification en une phrase.
 
 ## Disposition des données (écart assumé avec le cahier des charges)
@@ -41,8 +42,8 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 
 ## Commandes
 - Environnement : `python3 -m venv .venv` + pip (uv absent), versions figées dans `requirements-lock.txt`.
-- `make install` · `make check` (ruff check, ruff format --check, mypy --strict, lint-imports, pytest `-m "not integration"`) · `make test` · `make lint` · `make format`.
+- `make db-init` (M3) · `pytest -m integration` · `make install` · `make check` (ruff check, ruff format --check, mypy --strict, lint-imports, pytest `-m "not integration"`) · `make test` · `make lint` · `make format`.
 - Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
 
 ## État
-- M0, M1 (domaine) et M2 (ports, DTO, IngestDocument) réalisés. Prochain module : M3 (persistance PostgreSQL).
+- M0 à M3 (persistance PostgreSQL) réalisés. Prochain module : M4 (extraction de fichiers).

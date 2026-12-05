@@ -1,0 +1,71 @@
+# ETICS
+
+Transformer des **contrats de travail non structurés** (PDF, DOCX, TXT) en **données structurées**, puis **détecter les clauses toxiques**.
+M2 EID2, Université Sorbonne Paris Nord.
+
+> Ce README évolue avec le projet : il est mis à jour à la fin de chaque module (voir « Avancement »).
+> Le cahier des charges complet est dans [docs/cahier_des_charges.md](docs/cahier_des_charges.md).
+
+## Installation
+
+Prérequis : Python ≥ 3.11, `make`, git.
+
+```bash
+make install   # crée .venv, installe le projet, les outils de développement et le pilote PostgreSQL
+make check     # ruff + mypy --strict + import-linter + pytest (hors tests d'intégration)
+```
+
+Les versions résolues sont figées dans `requirements-lock.txt`.
+
+## Organisation du dépôt
+
+| Dossier | Contenu |
+|---|---|
+| `src/etics/domain` | entités, objets-valeurs, services métier purs (bibliothèque standard uniquement) |
+| `src/etics/application` | cas d'usage, ports (`Protocol`), DTO |
+| `src/etics/infrastructure` | adaptateurs (PostgreSQL, fichiers, Groq, Chroma, scikit-learn) |
+| `src/etics/interfaces` | CLI (Typer) et API (FastAPI) |
+| `src/etics/container.py` | composition root : seul endroit qui instancie les adaptateurs |
+| `tests/` | `unit/`, `integration/`, `fakes/`, `fixtures/` (contrats synthétiques uniquement) |
+| `sql/`, `prompts/` | schémas SQL, prompts versionnés |
+| `frontend/` | interface conçue avec Claude Design (hors `src/etics`) |
+| `dataset/` | **vos contrats** : `toxique/` et `non_toxique/` (ignoré par git) |
+| `legal/` | PDF du Code du travail (ignoré par git) |
+| `data/` | fichiers générés : `processed/`, `chroma/`, `llm_cache/` (ignoré par git) |
+
+Règle de dépendance (vérifiée par `lint-imports`) : `domain` ← `application` ← `infrastructure` / `interfaces`.
+
+## Configuration
+
+Copier `.env.example` vers `.env` (ignoré par git) et renseigner `DATABASE_URL` et `GROQ_API_KEY`. Les paramètres sont lus par `etics.infrastructure.config.Settings`.
+Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier parent donnant l'étiquette `label_dataset`.
+
+## Commandes
+
+| Commande | Rôle | Disponible depuis |
+|---|---|---|
+| `make install` / `make check` / `make test` / `make format` | environnement et qualité | M0 |
+| `make db-init` | créer les 6 tables et la vue (idempotent, ne supprime rien) | M3 |
+| `pytest -m integration` | tests PostgreSQL (schéma temporaire ; ignorés sans `DATABASE_URL`) | M3 |
+| `etics inspect`, `etics extract`, `etics ingest` | ingestion | M4–M6 |
+| `etics reference load / search` | référentiel juridique | M7 |
+| `etics detect`, `etics train-classifier`, `etics evaluate` | détection et évaluation | M8–M9 |
+| `make api`, `make openapi` | API HTTP | M10 |
+
+## Avancement
+
+| Module | Contenu | État |
+|---|---|---|
+| M0 | socle du dépôt | fait |
+| M1 | domaine | fait |
+| M2 | ports, DTO, `IngestDocument` | fait |
+| M3 | persistance PostgreSQL | fait |
+| M4–M11 | extraction, LLM, qualité, référentiel, détection, évaluation, API, documentation | à venir |
+
+## Garde-fous
+
+- Étiquette de vérité terrain **au niveau du document** uniquement (dossier du contrat), jamais au niveau clause.
+- Anonymisation avant tout envoi à un LLM, aux journaux ou à l'API.
+- Le LLM n'écrit jamais le texte d'une clause et ne calcule rien.
+- Aucun seuil légal en dur : tout vient d'une donnée de référence sourcée ou d'un paramètre.
+- `data/`, `dataset/`, `legal/` et `.env` ne sont jamais commités.
