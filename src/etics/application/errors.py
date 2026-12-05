@@ -41,3 +41,7 @@ class DetectionRejectedError(EticsError):
 
 class EvaluationRefusedError(EticsError):
     """L'évaluation est refusée : jeu de données incohérent (fuite, classe absente) ou garde-fou."""
+
+
+class VerificationSheetError(EticsError):
+    """La feuille de vérification manuelle est illisible, incomplète ou protégée."""

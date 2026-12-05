@@ -24,7 +24,9 @@ from etics.application.evaluation import (
     MethodEvaluation,
     WarehouseReport,
 )
+from etics.application.extraction_verification import FieldAccuracy
 from etics.application.legal import LegalLoadReport
+from etics.application.quality_summary import QualitySummary, summarize_quality
 from etics.container import (
     DetectionMethod,
     build_assign_splits,
@@ -34,7 +36,9 @@ from etics.container import (
     build_inspect_document,
     build_load_legal_reference,
     build_load_warehouse,
+    build_measure_extraction_accuracy,
     build_preview_extraction,
+    build_sample_for_verification,
     build_search_legal_reference,
     build_train_classifier,
     load_settings,
@@ -50,6 +54,9 @@ app.add_typer(reference_app, name="reference")
 
 dataset_app = typer.Typer(help="Jeu de données : découpage train/dev/test.")
 app.add_typer(dataset_app, name="dataset")
+
+extraction_app = typer.Typer(help="Vérification manuelle de l'extraction (calibrage M12).")
+app.add_typer(extraction_app, name="extraction")
 
 FileArgument = Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="PDF, DOCX ou TXT")]
 
@@ -119,12 +126,23 @@ def _format_ingest_report(report: IngestReport) -> str:
     ]
     counts = ", ".join(f"{s.value}={report.count(s)}" for s in IngestStatus if report.count(s))
     lines.append(f"Total : {len(report.items)} fichier(s) — {counts or 'aucun'}")
+    if not report.dry_run:
+        lines.append(_format_quality_summary(summarize_quality(report)))
     if report.dry_run:
         lines.append(
             f"[dry-run] modèle={report.model_id} appels≤{report.nb_calls} "
             f"(déjà en cache : {report.nb_cached}) jetons d'entrée estimés≈"
             f"{report.estimated_prompt_tokens} — aucun appel effectué, base non consultée"
         )
+    return "\n".join(lines)
+
+
+def _format_quality_summary(summary: QualitySummary) -> str:
+    mean = f"{summary.mean_completeness_pct} %" if summary.mean_completeness_pct else "n/a"
+    lines = [f"Qualité : {summary.nb_documents} document(s) extrait(s), complétude moyenne {mean}"]
+    lines += [f"  {fill.field:<26} {fill.filled}/{fill.total}" for fill in summary.field_fills]
+    lines += [f"  rejet x{count} : {reason}" for reason, count in summary.rejection_reasons]
+    lines += [f"  ✗ rejet SANS motif : {path}" for path in summary.unexplained]
     return "\n".join(lines)
 
 
@@ -393,3 +411,53 @@ def _format_clause_stats(report: EvaluationReport) -> list[str]:
         f"  {method} | dossier {label} | {kind} : {flagged}/{total} signalée(s)"
         for (method, label, kind), (total, flagged) in sorted(totals.items())
     ]
+
+
+SheetOption = Annotated[
+    Path | None, typer.Option(help="Fichier CSV (défaut : DATA_DIR/verification)")
+]
+
+
+@extraction_app.command("sample")
+def extraction_sample(
+    n: Annotated[int, typer.Option(help="Documents à vérifier, répartis entre les dossiers")] = 20,
+    seed: Annotated[int | None, typer.Option(help="Graine (défaut : SPLIT_SEED)")] = None,
+    output: SheetOption = None,
+    force: Annotated[bool, typer.Option("--force", help="Écrase une feuille existante")] = False,
+) -> None:
+    """Écrit la feuille de vérification : valeurs extraites à comparer au contrat d'origine."""
+    settings = load_settings()
+    path = output or settings.data_dir / "verification" / "echantillon.csv"
+    try:
+        count = build_sample_for_verification(settings).execute(
+            path,
+            nb_documents=n,
+            seed=settings.split_seed if seed is None else seed,
+            overwrite=force,
+        )
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(f"{count} document(s) tiré(s) → {path}")
+    typer.echo("Compléter `true_value` (ABSENT si l'information n'est pas dans le contrat).")
+
+
+@extraction_app.command("accuracy")
+def extraction_accuracy(
+    sheet: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="CSV complété")],
+) -> None:
+    """Exactitude par champ sur les lignes vérifiées (valeur vraie renseignée)."""
+    try:
+        lines = build_measure_extraction_accuracy().execute(sheet)
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_accuracy(lines))
+
+
+def _format_accuracy(lines: tuple[FieldAccuracy, ...]) -> str:
+    rows = [
+        f"{line.field:<26} {line.correct}/{line.verified} "
+        f"({'n/a' if line.accuracy is None else f'{line.accuracy:.0%}'})"
+        f"  non vérifiés : {line.unverified}"
+        for line in lines
+    ]
+    return "\n".join(rows) or "Feuille vide."

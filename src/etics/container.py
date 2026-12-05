@@ -43,6 +43,10 @@ from etics.application.use_cases.review_clause import ReviewClause
 from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.application.use_cases.train_document_classifier import TrainDocumentClassifier
+from etics.application.use_cases.verify_extraction import (
+    MeasureExtractionAccuracy,
+    SampleForVerification,
+)
 from etics.domain.services.document_verdict import MaxLevelPolicy
 from etics.domain.services.splitting import SplitRatios
 from etics.infrastructure.config import Settings
@@ -99,6 +103,7 @@ from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
 from etics.infrastructure.system_clock import SystemClock
 from etics.infrastructure.vector.chroma_store import ChromaStore
 from etics.infrastructure.vector.e5_embedder import E5Embedder
+from etics.infrastructure.verification_sheet import CsvVerificationSheet
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPTS_DIR = REPO_ROOT / "prompts"
@@ -272,6 +277,19 @@ def _build_detection_repository(settings: Settings) -> DetectionRepository:
 def _build_toxicity_repository(settings: Settings) -> ToxicityRepository:
     engine = _engine_or_none(settings)
     return PostgresToxicityRepository(engine) if engine else UnconfiguredToxicityRepository()
+
+
+def build_sample_for_verification(settings: Settings) -> SampleForVerification:
+    engine = _engine_or_none(settings)
+    queries: ApiQueries = PostgresApiQueries(engine) if engine else UnconfiguredApiQueries()
+    config = load_quality_config(QUALITY_CONFIG)
+    return SampleForVerification(
+        queries=queries, sheet=CsvVerificationSheet(), fields=config.tracked_fields
+    )
+
+
+def build_measure_extraction_accuracy() -> MeasureExtractionAccuracy:
+    return MeasureExtractionAccuracy(sheet=CsvVerificationSheet())
 
 
 def build_assign_splits(settings: Settings) -> AssignSplits:

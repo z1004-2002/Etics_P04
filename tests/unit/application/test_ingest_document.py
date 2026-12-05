@@ -155,3 +155,15 @@ def test_blocking_quality_finding_rejects_the_document_without_loading_it(
     assert outcome.status is IngestStatus.REJECTED
     assert "valeur_hors_plage" in (outcome.reason or "")
     assert setup.repository.saved == {}
+
+
+def test_outcome_exposes_the_quality_report_with_missing_tracked_fields(
+    contract_file: Path,
+) -> None:
+    setup = Setup(FakeContractExtractor(make_extraction()))
+
+    outcome = setup.use_case.execute(IngestRequest(contract_file))
+
+    assert outcome.quality is not None
+    assert outcome.quality.tracked_fields == TRACKED
+    assert outcome.quality.missing_fields == ("job_title",)

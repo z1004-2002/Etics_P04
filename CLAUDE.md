@@ -47,4 +47,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - `make api` (port 8001) · `make openapi` (`docs/openapi.json`) · `make ui` (aperçu visuel, port 8080).
 
 ## État
-- M0 à M11 (phase 1 : squelette complet, documentation incluse) réalisés. Prochaine étape : « phase 1 validée » par l’équipe, puis M12.
+- Phase 1 validée (M0–M11). M12 en cours : rapport qualité agrégé, `etics extraction sample|accuracy`. Prompt `extraction_v2` à écrire après la première mesure d'exactitude par l'équipe.

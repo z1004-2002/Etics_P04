@@ -106,7 +106,15 @@ class IngestFolder:
             reason = str(error)
             item = IngestItem(path, label, IngestStatus.NOT_PROCESSED, None, reason, warning)
             return item, reason
-        item = IngestItem(path, label, outcome.status, outcome.document_id, outcome.reason, warning)
+        item = IngestItem(
+            path,
+            label,
+            outcome.status,
+            outcome.document_id,
+            outcome.reason,
+            warning,
+            outcome.quality,
+        )
         return item, None
 
     def _plan(self, items: list[IngestItem], extracted: dict[Path, ExtractedText]) -> IngestReport:

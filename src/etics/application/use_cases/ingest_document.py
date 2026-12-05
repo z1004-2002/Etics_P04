@@ -69,7 +69,7 @@ class IngestDocument:
         if report.blocking:
             reason = "; ".join(f"{f.rule} ({f.message})" for f in report.blocking)
             logger.warning("Contrôle qualité bloquant pour %s : %s", request.path.name, reason)
-            return IngestOutcome(IngestStatus.REJECTED, reason=reason)
+            return IngestOutcome(IngestStatus.REJECTED, reason=reason, quality=report)
         stored = Document(
             sha256=extracted.sha256,
             filename=request.path.name,
@@ -87,4 +87,4 @@ class IngestDocument:
         document_id = self._repository.save(
             IngestedDocument(stored, extraction.clauses, contract, report.findings)
         )
-        return IngestOutcome(IngestStatus.ACCEPTED, document_id=document_id)
+        return IngestOutcome(IngestStatus.ACCEPTED, document_id=document_id, quality=report)

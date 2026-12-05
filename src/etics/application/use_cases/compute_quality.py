@@ -54,7 +54,10 @@ class ComputeQuality:
             *_unfound_citations(contract, document.text),
             *_unpriced_salary(contract),
         ]
-        return QualityReport(tuple(findings), self._completeness(contract))
+        missing = tuple(n for n in self._config.tracked_fields if getattr(contract, n) is None)
+        return QualityReport(
+            tuple(findings), self._completeness(contract), self._config.tracked_fields, missing
+        )
 
     def _missing_fields(self, contract: Contract) -> list[QualityFinding]:
         return [

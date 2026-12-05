@@ -98,6 +98,7 @@ class IngestOutcome:
     status: IngestStatus
     document_id: int | None = None
     reason: str | None = None
+    quality: "QualityReport | None" = None  # None : extraction non exécutée (doublon, rejet LLM)
 
 
 @dataclass(frozen=True)
@@ -181,6 +182,8 @@ class QualityFinding:
 class QualityReport:
     findings: tuple[QualityFinding, ...]
     completeness_pct: Decimal | None
+    tracked_fields: tuple[str, ...] = ()
+    missing_fields: tuple[str, ...] = ()
 
     @property
     def blocking(self) -> tuple[QualityFinding, ...]:
@@ -197,6 +200,7 @@ class IngestItem:
     document_id: int | None = None
     reason: str | None = None
     warning: str | None = None
+    quality: QualityReport | None = None
 
 
 @dataclass(frozen=True)

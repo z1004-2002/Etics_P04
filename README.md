@@ -65,6 +65,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics inspect <fichier>` | affiche les paragraphes numérotés (texte anonymisé) | M4 |
 | `etics extract <fichier> [--dry-run]` | extraction LLM (clauses + champs), sans base | M5 |
 | `etics ingest <dossier> [--dry-run]` | ingestion complète : l'étiquette est le dossier parent ; rapport (acceptés, rejetés + motifs) | M6 |
+| `etics extraction sample [--n 20] [--seed] [--output] [--force]` | écrit la feuille CSV de vérification manuelle de l'extraction (`DATA_DIR/verification/`) | M12 |
+| `etics extraction accuracy <csv>` | exactitude par champ sur les lignes vérifiées | M12 |
 | `etics reference load [--folder] [--version-date]` | analyse les PDF du Code du travail (`legal/`), enregistre et indexe les articles | M7 |
 | `etics reference search "<texte>" [--limit]` | recherche sémantique dans les articles indexés | M7 |
 | `etics dataset split [--seed]` | découpage provisoire 80/10/10 par document, stratifié par dossier | M8 |
@@ -91,6 +93,7 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M9 | évaluation au niveau document, entrepôt, `etics evaluate`, `etics load-warehouse` | fait |
 | M10 | API HTTP `/api/v1` (documents, clauses, verdict, relecture, métriques, import) | fait |
 | M11 | documentation (README, `docs/api.md`, ADR) | fait |
+| M12 | calibrage de l'extraction : rapport qualité agrégé, feuille de vérification manuelle, exactitude par champ | en cours |
 
 ## Extraction et anonymisation (M4)
 
@@ -158,6 +161,21 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 | `GET /api/v1/health` | base et limites LLM configurées |
 
 Erreurs : `{"error": {"code": "...", "message": "..."}}`. Les résultats portent `source`, `modele`, `prompt_version`. CORS : `CORS_ORIGINS` (vide = désactivé). `POST /chat` viendra avec M19. Guide détaillé : [docs/api.md](docs/api.md).
+
+## Calibrage de l'extraction (M12)
+
+Un `etics ingest` réel affiche, après la liste des fichiers, un rapport qualité : complétude moyenne, taux de remplissage par champ suivi (`config/quality.yaml`), rejets regroupés par motif, et tout rejet **sans motif** (doit rester vide). Un `--dry-run` n'extrait rien : il ne produit pas ce rapport.
+
+Mesure d'exactitude sur un échantillon vérifié à la main :
+
+```bash
+etics extraction sample --n 20            # 10 documents par dossier, graine SPLIT_SEED ; refuse d'écraser sans --force
+# ouvrir data/verification/echantillon.csv (séparateur « ; »), comparer au contrat d'origine,
+# renseigner la colonne true_value (ABSENT si l'information n'est pas dans le contrat)
+etics extraction accuracy data/verification/echantillon.csv
+```
+
+Les nombres sont comparés par valeur (35 = 35,0), les textes sans tenir compte de la casse ni des espaces, les dates au format `AAAA-MM-JJ`. Les lignes sans `true_value` sont comptées « non vérifiées » et exclues de l'exactitude. Le CSV contient du texte issu du contrat anonymisé : il reste dans `data/` (ignoré par git). Les mentions obligatoires par type de contrat restent à renseigner par l'équipe dans `config/quality.yaml`.
 
 ## Ingestion d'un dossier (M6)
 
