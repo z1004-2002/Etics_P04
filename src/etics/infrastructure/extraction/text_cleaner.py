@@ -56,8 +56,12 @@ def _page_lines(page: str, repeated: set[str]) -> list[str]:
     edges = {i for i, line in enumerate(lines) if line}
     first, last = sorted(edges)[:EDGE_LINES], sorted(edges)[-EDGE_LINES:]
     border = {*first, *last}
+    # Un intitulé « Article N » ne diffère d'une page à l'autre que par ses chiffres : il ne doit
+    # jamais être pris pour un en-tête répété.
     return [
-        line for i, line in enumerate(lines) if not (i in border and _normalize(line) in repeated)
+        line
+        for i, line in enumerate(lines)
+        if _HEADING.match(line) or not (i in border and _normalize(line) in repeated)
     ]
 
 

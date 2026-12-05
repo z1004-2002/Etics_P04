@@ -55,3 +55,11 @@ def test_spaces_are_normalized() -> None:
 
 def test_empty_pages_give_empty_text() -> None:
     assert clean_pages(["", "  \n "]) == ""
+
+
+def test_article_headings_on_several_pages_are_not_mistaken_for_running_headers() -> None:
+    pages = ["Article 1\nTexte un.", "Article 2\nTexte deux.", "Article 3\nTexte trois."]
+
+    text = clean_pages(pages)
+
+    assert all(f"Article {n}" in text for n in (1, 2, 3))

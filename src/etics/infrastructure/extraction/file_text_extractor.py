@@ -42,7 +42,7 @@ class FileTextExtractor:
             raise TextExtractionError(
                 f"Aucun texte extractible dans {path.name} (document scanné ? voir OCR_ENABLED)."
             )
-        return ExtractedText(sha256, text, suffix.lstrip("."), len(pages), ocr_used)
+        return ExtractedText(sha256, text, suffix.lstrip("."), len(pages), ocr_used, tuple(pages))
 
     def _read_pdf(self, path: Path) -> tuple[list[str], bool]:
         pages: list[str] = []

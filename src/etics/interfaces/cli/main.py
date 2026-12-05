@@ -2,22 +2,29 @@
 
 import dataclasses
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, Any
 
 import typer
 
 from etics.application.dto import ContractExtraction, ExtractionPlan, IngestReport, IngestStatus
+from etics.application.legal import LegalLoadReport
 from etics.container import (
     build_ingest_folder,
     build_inspect_document,
+    build_load_legal_reference,
     build_preview_extraction,
+    build_search_legal_reference,
     load_settings,
 )
 from etics.domain.errors import EticsError
 from etics.logging_config import configure_logging
 
 app = typer.Typer(help="ETICS : contrats de travail → données structurées → clauses toxiques.")
+
+reference_app = typer.Typer(help="Référentiel juridique (Code du travail) et recherche.")
+app.add_typer(reference_app, name="reference")
 
 FileArgument = Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="PDF, DOCX ou TXT")]
 
@@ -111,3 +118,63 @@ def _format_extraction(extraction: ContractExtraction) -> str:
         "clauses": [dataclasses.asdict(clause) for clause in extraction.clauses],
     }
     return json.dumps(payload, ensure_ascii=False, indent=2, default=str)
+
+
+@reference_app.command("load")
+def reference_load(
+    folder: Annotated[
+        Path | None, typer.Option(help="Dossier de PDF (défaut : LEGAL_PDF_DIR)")
+    ] = None,
+    version_date: Annotated[
+        datetime | None,
+        typer.Option(formats=["%Y-%m-%d"], help="Date de version si le PDF n'en indique pas"),
+    ] = None,
+) -> None:
+    """Analyse les PDF du Code du travail, les enregistre et les indexe (sans LLM)."""
+    settings = load_settings()
+    source = folder or settings.legal_pdf_dir
+    if not source.is_dir():
+        raise _fail(EticsError(f"Dossier introuvable : {source}"))
+    try:
+        report = build_load_legal_reference(settings).execute(
+            source, default_version=version_date.date() if version_date else None
+        )
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_legal_report(report))
+
+
+@reference_app.command("search")
+def reference_search(
+    query: Annotated[str, typer.Argument(help="Texte de la recherche")],
+    limit: Annotated[int, typer.Option(min=1, max=20, help="Nombre de résultats")] = 5,
+) -> None:
+    """Recherche sémantique dans les articles indexés."""
+    try:
+        hits = build_search_legal_reference(load_settings()).execute(query, limit=limit)
+    except EticsError as error:
+        raise _fail(error) from error
+    if not hits:
+        typer.echo("Aucun article indexé : lancer d'abord `etics reference load`.")
+    for hit in hits:
+        number = hit.metadata.get("number", hit.item_id)
+        extract = " ".join(hit.text.split())[:200]
+        typer.echo(f"{hit.score:.3f}  {number}  {extract}")
+
+
+def _format_legal_report(report: LegalLoadReport) -> str:
+    lines = []
+    for item in report.files:
+        if item.parse is None:
+            lines.append(f"✗ {item.path.name} : {item.error}")
+            continue
+        parse = item.parse
+        lines.append(f"{item.path.name} : {len(parse.articles)} article(s)")
+        if parse.pages_without_article:
+            lines.append(f"  ! pages sans article : {list(parse.pages_without_article)}")
+        if parse.empty_articles:
+            lines.append(f"  ! articles au texte vide (non chargés) : {list(parse.empty_articles)}")
+        if parse.duplicate_articles:
+            lines.append(f"  ! articles en doublon (ignorés) : {list(parse.duplicate_articles)}")
+    lines.append(f"Total : {report.inserted} nouveau(x) en base, {report.indexed} indexé(s).")
+    return "\n".join(lines)

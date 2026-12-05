@@ -47,4 +47,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
 
 ## État
-- M0 à M6 (qualité + `etics ingest`) réalisés. Prochain module : M7 (référentiel juridique et recherche vectorielle).
+- M0 à M7 (référentiel juridique, `etics reference`) réalisés. Prochain module : M8 (détection).

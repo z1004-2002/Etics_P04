@@ -1,0 +1,11 @@
+-- Valeurs de référence (SMIC, durées maximales…) : À RENSEIGNER PAR L'ÉQUIPE.
+-- Aucune valeur n'est fournie ici : chaque ligne doit citer sa période de validité et son URL officielle.
+-- Idempotent : la contrainte UNIQUE (type, nom, date_debut) ignore une ligne déjà présente.
+--
+-- Exemple de ligne (modèle, à compléter avec la valeur officielle et sa source) :
+--
+-- INSERT INTO reference_juridique (type, nom, valeur, unite, date_debut, date_fin, source_url)
+-- VALUES ('valeur', 'smic_horaire_brut', <VALEUR>, 'EUR/h', DATE '<AAAA-MM-JJ>', NULL, '<URL OFFICIELLE>')
+-- ON CONFLICT DO NOTHING;
+--
+-- Application : psql "$DATABASE_URL" -f sql/seed_reference_values.sql

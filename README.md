@@ -50,7 +50,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics inspect <fichier>` | affiche les paragraphes numérotés (texte anonymisé) | M4 |
 | `etics extract <fichier> [--dry-run]` | extraction LLM (clauses + champs), sans base | M5 |
 | `etics ingest <dossier> [--dry-run]` | ingestion complète : l'étiquette est le dossier parent ; rapport (acceptés, rejetés + motifs) | M6 |
-| `etics reference load / search` | référentiel juridique | M7 |
+| `etics reference load [--folder] [--version-date]` | analyse les PDF du Code du travail (`legal/`), enregistre et indexe les articles | M7 |
+| `etics reference search "<texte>" [--limit]` | recherche sémantique dans les articles indexés | M7 |
 | `etics detect`, `etics train-classifier`, `etics evaluate` | détection et évaluation | M8–M9 |
 | `make api`, `make openapi` | API HTTP | M10 |
 
@@ -65,7 +66,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M4 | extraction PDF/DOCX/TXT, nettoyage, anonymisation, paragraphes, `etics inspect` | fait |
 | M5 | client Groq (cache, 429, plafonds), extraction LLM validée par le code, `etics extract` | fait |
 | M6 | contrôles qualité, ingestion de dossier, étiquette = dossier parent, `etics ingest` | fait |
-| M7–M11 | référentiel, détection, évaluation, API, documentation | à venir |
+| M7 | référentiel juridique (parseur d'articles, Chroma, e5), `etics reference` | fait |
+| M8–M11 | détection, évaluation, API, documentation | à venir |
 
 ## Extraction et anonymisation (M4)
 
@@ -80,6 +82,17 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 - Sobriété : un appel par document (par morceaux si très long), cache disque (`LLM_CACHE_DIR`), plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`, limiteur `GROQ_TOKENS_PER_MINUTE`, journal des jetons `token_usage.jsonl` (sans texte de contrat). Toujours commencer par `--dry-run`.
 - Prompt versionné : `prompts/extraction_v1.md`. Modèle : `GROQ_MODEL_INGESTION` (ex. `llama-3.1-8b-instant`). Clé : `GROQ_API_KEY` dans `.env`.
 - `GROQ_STRUCTURED_MODE` : `json_object` (défaut, JSON libre, schéma injecté dans le prompt ; pour `llama-3.1-8b-instant`) ou `json_schema` (sortie contrainte, modèles qui le supportent). Dans les deux cas, c'est la validation du code qui fait foi.
+
+## Référentiel juridique (M7)
+
+Déposer les PDF du Code du travail dans `legal/` (ignoré par git), puis :
+
+```bash
+etics reference load --version-date 2024-01-01   # la date n'est utilisée que si le PDF n'en indique pas
+etics reference search "période d'essai"
+```
+
+Le parseur repère chaque article par son numéro (`L1221-1`, `R1234-2`, `D3141-3`), garde le texte tel qu'écrit dans le PDF, lit la hiérarchie et la date de version quand elles sont lisibles. Le rapport signale les pages sans article, les articles vides et les doublons. Relancer ne crée aucun doublon (clé : numéro + version). La recherche utilise `intfloat/multilingual-e5-base` (téléchargé une fois, environ 1 Go) et ChromaDB (`CHROMA_PATH`). Les valeurs de référence (SMIC…) se saisissent dans `sql/seed_reference_values.sql`, qui ne contient volontairement aucune valeur.
 
 ## Ingestion d'un dossier (M6)
 

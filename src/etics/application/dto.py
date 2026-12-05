@@ -20,6 +20,8 @@ class ExtractedText:
     file_format: str
     nb_pages: int | None = None
     ocr_used: bool = False
+    pages: tuple[str, ...] = ()
+    """Texte brut de chaque page (avant nettoyage), pour les rapports page par page."""
 
 
 @dataclass(frozen=True)

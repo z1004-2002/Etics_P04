@@ -8,7 +8,7 @@ from sqlalchemy import Engine
 from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
 from etics.application.ports.llm_client import LLMClient
-from etics.application.ports.repositories import IngestionRepository
+from etics.application.ports.repositories import IngestionRepository, LegalReferenceRepository
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
 from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.compute_quality import ComputeQuality
@@ -16,7 +16,9 @@ from etics.application.use_cases.extract_contract import ExtractContract
 from etics.application.use_cases.ingest_document import IngestDocument
 from etics.application.use_cases.ingest_folder import IngestFolder
 from etics.application.use_cases.inspect_document import InspectDocument
+from etics.application.use_cases.load_legal_reference import LoadLegalReference
 from etics.application.use_cases.preview_extraction import PreviewExtraction
+from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.infrastructure.config import Settings
 from etics.infrastructure.extraction.file_inventory import FileSystemInventory
@@ -24,6 +26,7 @@ from etics.infrastructure.extraction.file_text_extractor import FileTextExtracto
 from etics.infrastructure.extraction.ocr import TesseractOcr
 from etics.infrastructure.extraction.paragraph_splitter import BlankLineParagraphSplitter
 from etics.infrastructure.extraction.regex_anonymizer import RegexAnonymizer
+from etics.infrastructure.legal.article_parser import RegexLegalArticleParser
 from etics.infrastructure.llm.cache import DiskLlmCache
 from etics.infrastructure.llm.groq_client import GroqLLMClient
 from etics.infrastructure.llm.prompt_provider import FilePromptProvider
@@ -36,10 +39,16 @@ from etics.infrastructure.persistence.document_queries import (
     UnconfiguredDocumentQueries,
 )
 from etics.infrastructure.persistence.ingestion_repository import PostgresIngestionRepository
-from etics.infrastructure.persistence.unconfigured import UnconfiguredIngestionRepository
+from etics.infrastructure.persistence.other_repositories import PostgresLegalReferenceRepository
+from etics.infrastructure.persistence.unconfigured import (
+    UnconfiguredIngestionRepository,
+    UnconfiguredLegalReferenceRepository,
+)
 from etics.infrastructure.quality_config import load_quality_config
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
 from etics.infrastructure.system_clock import SystemClock
+from etics.infrastructure.vector.chroma_store import ChromaStore
+from etics.infrastructure.vector.e5_embedder import E5Embedder
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPTS_DIR = REPO_ROOT / "prompts"
@@ -155,3 +164,23 @@ def build_browse_documents(settings: Settings) -> BrowseDocuments:
     if not settings.database_url:
         return BrowseDocuments(queries=UnconfiguredDocumentQueries())
     return BrowseDocuments(queries=PostgresDocumentQueries(create_db_engine(settings.database_url)))
+
+
+def build_load_legal_reference(settings: Settings) -> LoadLegalReference:
+    repository: LegalReferenceRepository = UnconfiguredLegalReferenceRepository()
+    if settings.database_url:
+        repository = PostgresLegalReferenceRepository(create_db_engine(settings.database_url))
+    return LoadLegalReference(
+        inventory=FileSystemInventory(),
+        text_extractor=_build_text_extractor(settings),
+        parser=RegexLegalArticleParser(),
+        repository=repository,
+        embedder=E5Embedder(settings.embedding_model),
+        store=ChromaStore(settings.chroma_path),
+    )
+
+
+def build_search_legal_reference(settings: Settings) -> SearchLegalReference:
+    return SearchLegalReference(
+        embedder=E5Embedder(settings.embedding_model), store=ChromaStore(settings.chroma_path)
+    )

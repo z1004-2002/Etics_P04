@@ -121,6 +121,41 @@ def build_pdf(pages: Sequence[Sequence[str]]) -> bytes:
     return bytes(body)
 
 
+SYNTHETIC_LEGAL_PAGES: tuple[tuple[str, ...], ...] = (
+    (
+        "Code synthetique - Version en vigueur au 1er janvier 2024",
+        "Livre II : Texte de test",
+        "Titre II : Chapitre de test",
+        "Article L1221-1",
+        "(synthetique) Premier article de test sur le contrat.",
+        "Article L1221-19",
+        "(synthetique) Article de test sur la periode d'essai du contrat.",
+        "Page 1 / 3",
+    ),
+    (
+        "Code synthetique - Version en vigueur au 1er janvier 2024",
+        "Article L1221-20",
+        "(synthetique) Article de test sur le renouvellement de la periode d'essai.",
+        "Article R1234-2",
+        "(synthetique) Article de test sur l'indemnite de licenciement.",
+        "Article D3141-3",
+        "(synthetique) Article de test sur les conges payes.",
+        "Page 2 / 3",
+    ),
+    (
+        "Code synthetique - Version en vigueur au 1er janvier 2024",
+        "Table des matieres de test, sans aucun article.",
+        "Page 3 / 3",
+    ),
+)
+
+
+def write_synthetic_legal_pdf(path: Path) -> Path:
+    """PDF de 5 articles (3 pages, dont une sans article) pour tester le parseur."""
+    path.write_bytes(build_pdf(SYNTHETIC_LEGAL_PAGES))
+    return path
+
+
 def write_synthetic_contract(path: Path) -> Path:
     path.write_bytes(build_pdf(SYNTHETIC_CONTRACT_PAGES))
     return path

@@ -1,6 +1,8 @@
 """Faux adaptateurs en mémoire pour tester les cas d'usage sans E/S."""
 
 import hashlib
+import math
+import re
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -17,9 +19,12 @@ from etics.application.dto import (
     Paragraph,
     PromptTemplate,
     StoredDocument,
+    VectorHit,
+    VectorItem,
 )
 from etics.application.errors import ExtractionRejectedError, TextExtractionError
 from etics.application.read_models import DocumentContext, DocumentRef
+from etics.domain.entities import LegalReference
 
 
 class FakeLLMClient:
@@ -176,3 +181,64 @@ class InMemoryDocumentQueries:
 
     def get_context(self, document_id: int) -> DocumentContext | None:
         return self._contexts.get(document_id)
+
+
+class FakeEmbedder:
+    """Sac de mots haché en 64 dimensions : deux textes proches ont des vecteurs proches."""
+
+    DIMENSIONS = 64
+
+    def embed_passages(self, texts: Sequence[str]) -> list[tuple[float, ...]]:
+        return [self._vector(text) for text in texts]
+
+    def embed_query(self, text: str) -> tuple[float, ...]:
+        return self._vector(text)
+
+    def _vector(self, text: str) -> tuple[float, ...]:
+        vector = [0.0] * self.DIMENSIONS
+        for word in re.findall(r"\w{4,}", text.lower()):
+            digest = hashlib.sha256(word.encode()).digest()
+            vector[digest[0] % self.DIMENSIONS] += 1.0
+        norm = math.sqrt(sum(x * x for x in vector)) or 1.0
+        return tuple(x / norm for x in vector)
+
+
+class InMemoryVectorStore:
+    """Index en mémoire (similarité cosinus) ; `upsert` remplace l'élément du même identifiant."""
+
+    def __init__(self) -> None:
+        self.collections: dict[str, dict[str, VectorItem]] = {}
+
+    def upsert(self, collection: str, items: Sequence[VectorItem]) -> None:
+        stored = self.collections.setdefault(collection, {})
+        stored.update({item.item_id: item for item in items})
+
+    def search(
+        self, collection: str, query_embedding: tuple[float, ...], limit: int
+    ) -> list[VectorHit]:
+        hits = [
+            VectorHit(
+                item.item_id,
+                item.text,
+                sum(a * b for a, b in zip(query_embedding, item.embedding, strict=True)),
+                item.metadata,
+            )
+            for item in self.collections.get(collection, {}).values()
+        ]
+        return sorted(hits, key=lambda hit: hit.score, reverse=True)[:limit]
+
+
+class InMemoryLegalReferenceRepository:
+    """Références indexées par (nom, début de validité), comme la contrainte SQL."""
+
+    def __init__(self) -> None:
+        self.references: dict[tuple[str, object], LegalReference] = {}
+
+    def upsert(self, references: Sequence[LegalReference]) -> int:
+        inserted = 0
+        for reference in references:
+            key = (reference.name, reference.valid_from)
+            if key not in self.references:
+                self.references[key] = reference
+                inserted += 1
+        return inserted
