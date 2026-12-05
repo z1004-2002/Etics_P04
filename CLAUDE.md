@@ -45,4 +45,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
 
 ## État
-- M0 réalisé (socle). Prochain module : M1 (domaine).
+- M0 (socle) et M1 (domaine) réalisés. Prochain module : M2 (ports et cas d'usage).
