@@ -18,7 +18,8 @@ class RuleFinding:
 class ContractRule(Protocol):
     """Règle : renvoie un constat, ou `None` si rien n'est à signaler."""
 
-    name: str
+    @property
+    def name(self) -> str: ...
 
     def evaluate(self, contract: Contract) -> RuleFinding | None: ...
 

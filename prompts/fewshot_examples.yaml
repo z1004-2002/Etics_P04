@@ -1,0 +1,106 @@
+# Bibliothèque few-shot (M8) : 12 exemples au plus, SYNTHÉTIQUES, rédigés pour le projet.
+# Aucun n'est tiré d'un document du corpus (ni train, ni dev, ni test) ; classes à égalité.
+# À RELIRE PAR L'ÉQUIPE avant tout usage réel : les niveaux et justifications sont des
+# propositions, pas une vérité juridique.
+# Le contrôle `find_leaks` refuse la bibliothèque si un exemple ressemble à une clause dev/test.
+examples:
+  - clause_type: null
+    clause_text: >-
+      Le présent contrat est conclu pour une durée indéterminée. Il débute par une période
+      d'essai dont la durée et les conditions de renouvellement sont celles prévues par la
+      convention collective applicable.
+    toxicity_type: saine
+    level: 5
+    justification: La période d'essai renvoie aux règles applicables, sans dérogation défavorable.
+
+  - clause_type: confidentialite
+    clause_text: >-
+      Le salarié s'engage à ne pas divulguer les informations confidentielles de l'entreprise
+      auxquelles il a accès dans l'exercice de ses fonctions, pendant l'exécution du contrat et
+      pendant deux ans après sa fin, à l'exception des informations publiques.
+    toxicity_type: saine
+    level: 10
+    justification: Obligation de confidentialité usuelle, limitée dans le temps et dans son objet.
+
+  - clause_type: teletravail
+    clause_text: >-
+      Le salarié peut télétravailler deux jours par semaine, à son domicile, après accord écrit
+      de l'employeur. L'employeur fournit le matériel nécessaire et prend en charge les frais
+      professionnels correspondants.
+    toxicity_type: saine
+    level: 5
+    justification: Conditions écrites, matériel fourni et frais pris en charge par l'employeur.
+
+  - clause_type: remuneration_variable
+    clause_text: >-
+      Une prime annuelle sur objectifs égale à 5 % du salaire brut annuel est versée selon des
+      objectifs fixés par écrit en début d'exercice, après entretien avec le salarié.
+    toxicity_type: saine
+    level: 10
+    justification: Part variable encadrée par des objectifs écrits, connus à l'avance.
+
+  - clause_type: null
+    clause_text: >-
+      En cas de démission ou de licenciement, la durée du préavis est celle fixée par la
+      convention collective applicable.
+    toxicity_type: saine
+    level: 0
+    justification: Renvoi simple et neutre aux règles applicables.
+
+  - clause_type: null
+    clause_text: >-
+      La durée hebdomadaire de travail est de 35 heures, répartie du lundi au vendredi. Les
+      heures supplémentaires éventuelles sont demandées par l'employeur et rémunérées avec les
+      majorations applicables.
+    toxicity_type: saine
+    level: 5
+    justification: Durée et répartition claires, heures supplémentaires rémunérées.
+
+  - clause_type: non_concurrence
+    clause_text: >-
+      Pendant deux ans après la rupture du contrat, quel qu'en soit le motif, le salarié
+      s'interdit d'exercer toute activité dans le secteur du conseil, sur l'ensemble du
+      territoire national. Cette obligation n'ouvre droit à aucune indemnité.
+    toxicity_type: toxique_juridiquement
+    level: 85
+    justification: Non-concurrence étendue, sans aucune contrepartie financière pour le salarié.
+
+  - clause_type: dedit_formation
+    clause_text: >-
+      Si le salarié quitte l'entreprise dans les cinq ans suivant une formation, il rembourse
+      l'intégralité du coût de celle-ci, sans réduction selon la durée écoulée.
+    toxicity_type: toxique_moralement
+    level: 65
+    justification: Remboursement total et durable, disproportionné par rapport à l'avantage reçu.
+
+  - clause_type: astreinte
+    clause_text: >-
+      Le salarié s'engage à rester joignable et disponible à tout moment, y compris la nuit, les
+      week-ends et pendant ses congés, sans compensation ni repos spécifique.
+    toxicity_type: toxique_juridiquement
+    level: 85
+    justification: Disponibilité permanente sans contrepartie ni garantie de repos.
+
+  - clause_type: exclusivite
+    clause_text: >-
+      Le salarié consacre l'intégralité de son temps à l'entreprise et s'interdit toute activité
+      extérieure, même gratuite, associative ou personnelle, sans exception.
+    toxicity_type: toxique_moralement
+    level: 60
+    justification: Exclusivité absolue, qui va au-delà de l'intérêt légitime de l'entreprise.
+
+  - clause_type: mobilite
+    clause_text: >-
+      L'employeur peut modifier à tout moment et sans préavis la rémunération, le lieu et les
+      horaires de travail, et le salarié accepte d'avance ces modifications.
+    toxicity_type: toxique_juridiquement
+    level: 80
+    justification: Modification unilatérale d'éléments essentiels du contrat, acceptée par avance.
+
+  - clause_type: objectifs
+    clause_text: >-
+      En cas d'objectifs non atteints, une retenue sur salaire proportionnelle à l'écart pourra
+      être appliquée par l'employeur sans autre formalité.
+    toxicity_type: toxique_juridiquement
+    level: 80
+    justification: Sanction pécuniaire automatique sur le salaire pour insuffisance de résultats.

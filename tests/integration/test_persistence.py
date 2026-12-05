@@ -1,7 +1,5 @@
 """Tests d'intégration PostgreSQL : schéma temporaire, supprimé en fin de test."""
 
-import uuid
-from collections.abc import Iterator
 from datetime import UTC, datetime
 from decimal import Decimal
 
@@ -25,7 +23,7 @@ from etics.domain.value_objects import (
     ToxicityType,
 )
 from etics.infrastructure.config import Settings
-from etics.infrastructure.persistence.database import create_db_engine, init_schema
+from etics.infrastructure.persistence.database import init_schema
 from etics.infrastructure.persistence.ingestion_repository import PostgresIngestionRepository
 from etics.infrastructure.persistence.other_repositories import (
     PostgresLegalReferenceRepository,
@@ -36,23 +34,6 @@ from etics.infrastructure.persistence.other_repositories import (
 pytestmark = pytest.mark.integration
 
 DATABASE_URL = Settings().database_url
-
-
-@pytest.fixture
-def engine() -> Iterator[Engine]:
-    if not DATABASE_URL:
-        pytest.skip("DATABASE_URL absent")
-    schema = f"etics_test_{uuid.uuid4().hex[:8]}"
-    admin = create_db_engine(DATABASE_URL)
-    with admin.begin() as connection:
-        connection.execute(text(f"CREATE SCHEMA {schema}"))
-    scoped = create_db_engine(DATABASE_URL, schema=schema)
-    init_schema(scoped)
-    yield scoped
-    scoped.dispose()
-    with admin.begin() as connection:
-        connection.execute(text(f"DROP SCHEMA {schema} CASCADE"))
-    admin.dispose()
 
 
 def make_ingested(sha256: str = "a" * 64) -> IngestedDocument:

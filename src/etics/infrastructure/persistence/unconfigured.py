@@ -1,10 +1,12 @@
 """Dépôt de substitution quand `DATABASE_URL` est absent : toute utilisation échoue clairement."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
-from etics.application.dto import IngestedDocument
+from etics.application.dto import DetectionDocument, IngestedDocument, TrainingSample
 from etics.application.errors import ConfigurationError
-from etics.domain.entities import LegalReference
+from etics.domain.entities import LegalReference, ToxicityAssessment
+from etics.domain.services.splitting import SplitItem
+from etics.domain.value_objects import Split
 
 MESSAGE = "DATABASE_URL n'est pas défini (voir .env.example) : la base est requise."
 
@@ -19,4 +21,34 @@ class UnconfiguredIngestionRepository:
 
 class UnconfiguredLegalReferenceRepository:
     def upsert(self, references: Sequence[LegalReference]) -> int:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredSplitRepository:
+    def list_labeled(self) -> list[SplitItem]:
+        raise ConfigurationError(MESSAGE)
+
+    def count_unlabeled(self) -> int:
+        raise ConfigurationError(MESSAGE)
+
+    def assign(self, assignment: Mapping[int, Split]) -> None:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredDetectionRepository:
+    def documents_in_split(self, split: Split) -> list[DetectionDocument]:
+        raise ConfigurationError(MESSAGE)
+
+    def training_samples(self) -> list[TrainingSample]:
+        raise ConfigurationError(MESSAGE)
+
+    def clause_texts_outside_train(self) -> list[str]:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredToxicityRepository:
+    def save(self, assessments: Sequence[ToxicityAssessment]) -> None:
+        raise ConfigurationError(MESSAGE)
+
+    def list_for_clause(self, clause_id: int) -> list[ToxicityAssessment]:
         raise ConfigurationError(MESSAGE)

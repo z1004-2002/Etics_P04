@@ -63,7 +63,7 @@ packages = ["etics", "tests"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["pdfplumber", "pdfplumber.*", "pytesseract"]
+module = ["pdfplumber", "pdfplumber.*", "pytesseract", "joblib", "sklearn", "sklearn.*"]
 ignore_missing_imports = true
 
 [[tool.mypy.overrides]]

@@ -15,6 +15,8 @@ from etics.domain.entities import (
 )
 from etics.domain.value_objects import (
     AssessmentSource,
+    ChiffrageStatus,
+    ClauseType,
     ToxicityLevel,
     ToxicityType,
 )
@@ -153,3 +155,41 @@ def check_params(check: QualityCheck) -> dict[str, Any]:
         "message": check.message,
         "date": check.created_at,
     }
+
+
+def clause_from_row(row: Mapping[str, Any]) -> Clause:
+    return Clause(
+        position=row["position"],
+        text=row["text"],
+        clause_id=row["clause_id"],
+        document_id=row["document_id"],
+        title=row["title"],
+        theme=row["theme"],
+        clause_type=ClauseType(row["type_clause"]) if row["type_clause"] else None,
+        page=row["page"],
+        details=dict(row["details"] or {}),
+    )
+
+
+def contract_from_row(row: Mapping[str, Any]) -> Contract:
+    status = row["statut_chiffrage"]
+    return Contract(
+        document_id=row["document_id"],
+        employer_name=row["employeur_nom"],
+        job_title=row["intitule_poste"],
+        start_date=row["date_debut"],
+        end_date=row["date_fin"],
+        trial_period_days=row["essai_duree_jours"],
+        notice_days=row["preavis_jours"],
+        weekly_hours=row["duree_hebdo_h"],
+        day_package=row["forfait_jours"],
+        paid_leave_days=row["jours_conges"],
+        gross_or_net=row["brut_ou_net"],
+        monthly_gross_full_time=row["salaire_base_brut_mensuel_tp"],
+        hourly_gross_rate=row["taux_horaire_brut"],
+        variable_pay_pct=row["part_variable_pct"],
+        smic_ratio=row["ratio_smic"],
+        chiffrage_status=ChiffrageStatus(status) if status else None,
+        completeness_pct=row["completude_pct"],
+        details=dict(row["details"] or {}),
+    )

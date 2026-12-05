@@ -3,7 +3,7 @@
 import hashlib
 import math
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -12,19 +12,26 @@ from etics.application.dto import (
     AnonymizedDocument,
     AnonymizedText,
     ChatMessage,
+    ClauseOutcome,
     ContractExtraction,
+    DetectionDocument,
+    DetectionPlan,
     ExtractedText,
     ExtractionPlan,
     IngestedDocument,
     Paragraph,
     PromptTemplate,
     StoredDocument,
+    TrainingReport,
+    TrainingSample,
     VectorHit,
     VectorItem,
 )
 from etics.application.errors import ExtractionRejectedError, TextExtractionError
 from etics.application.read_models import DocumentContext, DocumentRef
-from etics.domain.entities import LegalReference
+from etics.domain.entities import LegalReference, ToxicityAssessment
+from etics.domain.services.splitting import SplitItem
+from etics.domain.value_objects import AssessmentSource, Split
 
 
 class FakeLLMClient:
@@ -242,3 +249,90 @@ class InMemoryLegalReferenceRepository:
                 self.references[key] = reference
                 inserted += 1
         return inserted
+
+
+class InMemorySplitRepository:
+    def __init__(self, items: Sequence[SplitItem], unlabeled: int = 0) -> None:
+        self._items = list(items)
+        self._unlabeled = unlabeled
+        self.assignment: dict[int, Split] = {}
+
+    def list_labeled(self) -> list[SplitItem]:
+        return self._items
+
+    def count_unlabeled(self) -> int:
+        return self._unlabeled
+
+    def assign(self, assignment: Mapping[int, Split]) -> None:
+        self.assignment = dict(assignment)
+
+
+class InMemoryDetectionRepository:
+    """Documents rangés par split ; `training_samples` ne renvoie que le split `train`."""
+
+    def __init__(self, by_split: Mapping[Split, Sequence[DetectionDocument]]) -> None:
+        self._by_split = {split: list(docs) for split, docs in by_split.items()}
+
+    def documents_in_split(self, split: Split) -> list[DetectionDocument]:
+        return self._by_split.get(split, [])
+
+    def training_samples(self) -> list[TrainingSample]:
+        return [
+            TrainingSample(d.document_id, None, d.label_dataset, d.clauses)
+            for d in self._by_split.get(Split.TRAIN, [])
+            if d.label_dataset is not None
+        ]
+
+    def clause_texts_outside_train(self) -> list[str]:
+        held_out = (*self._by_split.get(Split.DEV, []), *self._by_split.get(Split.TEST, []))
+        return [clause.text for document in held_out for clause in document.clauses]
+
+
+class InMemoryToxicityRepository:
+    def __init__(self) -> None:
+        self.saved: list[ToxicityAssessment] = []
+
+    def save(self, assessments: Sequence[ToxicityAssessment]) -> None:
+        self.saved.extend(assessments)
+
+    def list_for_clause(self, clause_id: int) -> list[ToxicityAssessment]:
+        return [a for a in self.saved if a.clause_id == clause_id]
+
+
+class FakeDocumentDetector:
+    """Rejoue des résultats préparés, un lot par document."""
+
+    def __init__(
+        self,
+        batches: Sequence[Sequence[ClauseOutcome]],
+        *,
+        failure: Exception | None = None,
+        fail_at: int = 0,
+        plan: DetectionPlan | None = None,
+    ) -> None:
+        self.source = AssessmentSource.RULES
+        self.model = "fake"
+        self.prompt_version = "v0"
+        self._batches = [list(batch) for batch in batches]
+        self._failure = failure
+        self._fail_at = fail_at
+        self._plan = plan
+        self.documents: list[DetectionDocument] = []
+
+    def detect_document(self, document: DetectionDocument) -> list[ClauseOutcome]:
+        if self._failure is not None and len(self.documents) == self._fail_at:
+            raise self._failure
+        self.documents.append(document)
+        return self._batches[len(self.documents) - 1]
+
+    def plan(self, documents: Sequence[DetectionDocument]) -> DetectionPlan | None:
+        return self._plan
+
+
+class FakeClassifierTrainer:
+    def __init__(self) -> None:
+        self.samples: list[TrainingSample] = []
+
+    def train(self, samples: Sequence[TrainingSample]) -> TrainingReport:
+        self.samples = list(samples)
+        return TrainingReport(len(samples), 0, 0, None, None, Path("model.joblib"))

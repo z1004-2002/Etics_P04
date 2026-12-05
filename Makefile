@@ -7,7 +7,7 @@ PY := $(BIN)/python
 install:
 	python3 -m venv $(VENV)
 	$(PY) -m pip install --upgrade pip
-	$(PY) -m pip install -e ".[dev,db,extraction,llm,api]"
+	$(PY) -m pip install -e ".[dev,db,extraction,llm,api,vector,ml]"
 	$(BIN)/pre-commit install || true
 
 lint:

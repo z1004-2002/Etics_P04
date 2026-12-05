@@ -1,0 +1,27 @@
+# Règles de détection de niveau 1 (M8). Modifiable par l'équipe, sans toucher au code.
+#
+# Aucun seuil légal n'est écrit ici : une valeur `null` désactive la règle (un avertissement
+# est journalisé). L'équipe la renseigne à partir du droit applicable, avec sa source.
+# Les niveaux (0-100) sont des paramètres à valider par l'équipe.
+
+rules:
+  # Période d'essai (champ du contrat) : appliquée aux clauses dont le texte contient l'ancre.
+  trial_period:
+    max_days: null            # TODO(équipe) : maximum légal, avec sa source
+    level: 60
+    toxicity_type: toxique_juridiquement
+    anchor_pattern: "essai"
+
+  # Non-concurrence sans aucune mention de contrepartie (aucun seuil chiffré).
+  non_compete_without_compensation:
+    non_compete_pattern: "non[- ]?concurrence"
+    compensation_pattern: "contrepartie|indemnit"
+    level: 80
+    toxicity_type: toxique_juridiquement
+
+  # Durée de non-concurrence.
+  non_compete_duration:
+    non_compete_pattern: "non[- ]?concurrence"
+    max_months: null          # TODO(équipe) : durée maximale retenue, avec sa source
+    level: 60
+    toxicity_type: toxique_moralement

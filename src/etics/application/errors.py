@@ -33,3 +33,7 @@ class UploadRejectedError(EticsError):
 
 class NotFoundError(EticsError):
     """Une ressource demandée n'existe pas."""
+
+
+class DetectionRejectedError(EticsError):
+    """La réponse d'un détecteur est rejetée pour une clause, avec un motif exploitable."""

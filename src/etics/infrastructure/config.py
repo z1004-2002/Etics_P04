@@ -34,6 +34,19 @@ class Settings(BaseSettings):
     chat_max_context_chunks: int = 8
     chat_min_retrieval_score: float = 0.0
     chroma_path: Path = Path("data/chroma")
+    split_train_pct: int = 80
+    split_dev_pct: int = 10
+    split_test_pct: int = 10
+    split_seed: int = 42
+    # TODO(M15) : le seuil de verdict est choisi sur `dev`, jamais sur `test`.
+    verdict_threshold_level: int = 50
+    classifier_threshold: float = 0.5
+    classifier_regularization: float = 1.0
+    classifier_cv_folds: int = 5
+    classifier_model_path: Path = Path("data/models/document_classifier.joblib")
+    detection_rag_limit: int = 3
+    fewshot_k: int = 4
+    fewshot_leak_similarity: float = 0.8
     embedding_model: str = "intfloat/multilingual-e5-base"
     data_dir: Path = Path("data")
     log_level: str = "INFO"

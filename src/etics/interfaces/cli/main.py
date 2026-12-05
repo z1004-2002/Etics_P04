@@ -8,23 +8,40 @@ from typing import Annotated, Any
 
 import typer
 
-from etics.application.dto import ContractExtraction, ExtractionPlan, IngestReport, IngestStatus
+from etics.application.dto import (
+    ContractExtraction,
+    DetectionReport,
+    DocumentDetection,
+    ExtractionPlan,
+    IngestReport,
+    IngestStatus,
+    SplitReport,
+    TrainingReport,
+)
 from etics.application.legal import LegalLoadReport
 from etics.container import (
+    DetectionMethod,
+    build_assign_splits,
+    build_detect_toxicity,
     build_ingest_folder,
     build_inspect_document,
     build_load_legal_reference,
     build_preview_extraction,
     build_search_legal_reference,
+    build_train_classifier,
     load_settings,
 )
 from etics.domain.errors import EticsError
+from etics.domain.value_objects import LabelDataset, Split
 from etics.logging_config import configure_logging
 
 app = typer.Typer(help="ETICS : contrats de travail → données structurées → clauses toxiques.")
 
 reference_app = typer.Typer(help="Référentiel juridique (Code du travail) et recherche.")
 app.add_typer(reference_app, name="reference")
+
+dataset_app = typer.Typer(help="Jeu de données : découpage train/dev/test.")
+app.add_typer(dataset_app, name="dataset")
 
 FileArgument = Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="PDF, DOCX ou TXT")]
 
@@ -178,3 +195,108 @@ def _format_legal_report(report: LegalLoadReport) -> str:
             lines.append(f"  ! articles en doublon (ignorés) : {list(parse.duplicate_articles)}")
     lines.append(f"Total : {report.inserted} nouveau(x) en base, {report.indexed} indexé(s).")
     return "\n".join(lines)
+
+
+@dataset_app.command("split")
+def dataset_split(
+    seed: Annotated[int | None, typer.Option(help="Graine (défaut : SPLIT_SEED)")] = None,
+) -> None:
+    """Découpage provisoire par document, stratifié par étiquette de dossier (M13 le complétera)."""
+    settings = load_settings()
+    try:
+        report = build_assign_splits(settings).execute(
+            seed=settings.split_seed if seed is None else seed
+        )
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_split_report(report))
+
+
+def _format_split_report(report: SplitReport) -> str:
+    lines = []
+    for split in Split:
+        counts = report.counts[split]
+        total = sum(counts.values())
+        detail = ", ".join(f"{label.value}={counts[label]}" for label in LabelDataset)
+        lines.append(f"{split.value:<6} {total:>4} document(s) ({detail})")
+    if report.unlabeled:
+        lines.append(f"! {report.unlabeled} document(s) sans étiquette de dossier : hors split")
+    return "\n".join(lines)
+
+
+@app.command("train-classifier")
+def train_classifier() -> None:
+    """Entraîne le classifieur de niveau 2 sur le split `train` uniquement (sans LLM)."""
+    try:
+        report = build_train_classifier(load_settings()).execute()
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_training(report))
+
+
+def _format_training(report: TrainingReport) -> str:
+    lines = [
+        f"Entraîné sur {report.nb_documents} document(s) de `train` "
+        f"({report.nb_toxic} toxique(s)) ; modèle : {report.model_path}"
+    ]
+    if report.cv_accuracy is None or report.cv_f1_toxic is None:
+        lines.append("Validation croisée non réalisée (corpus trop petit).")
+    else:
+        lines.append(
+            f"Validation croisée ({report.cv_folds} plis, par document) : "
+            f"exactitude={report.cv_accuracy:.2f} F1(toxique)={report.cv_f1_toxic:.2f}"
+        )
+    return "\n".join(lines)
+
+
+@app.command()
+def detect(
+    method: Annotated[DetectionMethod, typer.Option(help="Méthode de détection")],
+    split: Annotated[Split, typer.Option(help="Jeu à traiter (jamais tout le corpus)")],
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Estime sans appeler le LLM")] = False,
+    max_clauses: Annotated[
+        int | None, typer.Option(min=1, help="Plafond de clauses traitées")
+    ] = None,
+) -> None:
+    """Détecte les clauses toxiques d'un split et écrit les résultats dans `toxicite`."""
+    try:
+        report = build_detect_toxicity(load_settings(), method).execute(
+            split, dry_run=dry_run, max_clauses=max_clauses
+        )
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_detection(report))
+
+
+def _format_detection(report: DetectionReport) -> str:
+    lines = []
+    for item in report.documents:
+        folder = item.label_dataset.value if item.label_dataset else "sans étiquette"
+        lines.append(
+            f"{item.filename} [{folder}] clauses={item.nb_clauses} "
+            f"écrites={item.nb_saved} {_format_verdict(item)}"
+        )
+        lines += [f"  ✗ {failure}" for failure in item.failures]
+    total = sum(item.nb_clauses for item in report.documents)
+    lines.append(
+        f"Méthode {report.method}, split {report.split.value} : "
+        f"{len(report.documents)} document(s), {total} clause(s)."
+    )
+    if report.plan is not None:
+        plan = report.plan
+        lines.append(
+            f"[dry-run] modèle={plan.model_id} appels={plan.nb_calls} "
+            f"(déjà en cache : {plan.nb_cached}) jetons d'entrée estimés≈"
+            f"{plan.estimated_prompt_tokens} — aucun appel effectué, rien écrit"
+        )
+    elif report.dry_run:
+        lines.append("[dry-run] aucun appel LLM pour cette méthode ; rien n'a été écrit.")
+    if report.stopped_reason:
+        lines.append(f"! Arrêt anticipé : {report.stopped_reason}")
+    return "\n".join(lines)
+
+
+def _format_verdict(item: DocumentDetection) -> str:
+    if item.verdict_level is None:
+        return "verdict -"
+    return f"niveau {item.verdict_level} {'toxique' if item.verdict_is_toxic else 'sain'}"

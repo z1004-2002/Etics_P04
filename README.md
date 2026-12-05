@@ -11,7 +11,7 @@ M2 EID2, Université Sorbonne Paris Nord.
 Prérequis : Python ≥ 3.11, `make`, git.
 
 ```bash
-make install   # crée .venv, installe le projet, les outils de développement et le pilote PostgreSQL
+make install   # crée .venv, installe le projet, les outils de développement, PostgreSQL, e5/Chroma et scikit-learn
 make check     # ruff + mypy --strict + import-linter + pytest (hors tests d'intégration)
 ```
 
@@ -52,7 +52,10 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics ingest <dossier> [--dry-run]` | ingestion complète : l'étiquette est le dossier parent ; rapport (acceptés, rejetés + motifs) | M6 |
 | `etics reference load [--folder] [--version-date]` | analyse les PDF du Code du travail (`legal/`), enregistre et indexe les articles | M7 |
 | `etics reference search "<texte>" [--limit]` | recherche sémantique dans les articles indexés | M7 |
-| `etics detect`, `etics train-classifier`, `etics evaluate` | détection et évaluation | M8–M9 |
+| `etics dataset split [--seed]` | découpage provisoire 80/10/10 par document, stratifié par dossier | M8 |
+| `etics detect --method … --split … [--dry-run] [--max-clauses N]` | détection (règles, embeddings, LLM) sur un seul split | M8 |
+| `etics train-classifier` | entraîne le classifieur de niveau 2 sur `train` uniquement | M8 |
+| `etics evaluate` | évaluation au niveau document | M9 |
 | `make api`, `make openapi` | API HTTP | M10 |
 
 ## Avancement
@@ -67,7 +70,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M5 | client Groq (cache, 429, plafonds), extraction LLM validée par le code, `etics extract` | fait |
 | M6 | contrôles qualité, ingestion de dossier, étiquette = dossier parent, `etics ingest` | fait |
 | M7 | référentiel juridique (parseur d'articles, Chroma, e5), `etics reference` | fait |
-| M8–M11 | détection, évaluation, API, documentation | à venir |
+| M8 | découpage provisoire, détection niveaux 1 à 3, `etics detect`, `etics train-classifier` | fait |
+| M9–M11 | évaluation, API, documentation | à venir |
 
 ## Extraction et anonymisation (M4)
 
@@ -93,6 +97,16 @@ etics reference search "période d'essai"
 ```
 
 Le parseur repère chaque article par son numéro (`L1221-1`, `R1234-2`, `D3141-3`), garde le texte tel qu'écrit dans le PDF, lit la hiérarchie et la date de version quand elles sont lisibles. Le rapport signale les pages sans article, les articles vides et les doublons. Relancer ne crée aucun doublon (clé : numéro + version). La recherche utilise `intfloat/multilingual-e5-base` (téléchargé une fois, environ 1 Go) et ChromaDB (`CHROMA_PATH`). Les valeurs de référence (SMIC…) se saisissent dans `sql/seed_reference_values.sql`, qui ne contient volontairement aucune valeur.
+
+## Détection (M8)
+
+Ordre : `etics ingest dataset` → `etics dataset split` → `etics detect` / `etics train-classifier`.
+
+- **Split provisoire** : 80 % train, 10 % dev, 10 % test (`SPLIT_TRAIN_PCT`, `SPLIT_DEV_PCT`, `SPLIT_TEST_PCT`, graine `SPLIT_SEED`), par document, stratifié par dossier, un groupe de quasi-doublons restant dans un seul jeu. Les quasi-doublons ne sont pas encore détectés (`group_id` vide) : M13 remplacera ce découpage. Les ajouts de documents changent le découpage si on le relance : ne le relancer qu'avant d'entraîner ou d'évaluer.
+- **Niveau 1, `--method rules`** : règles de `config/detection.yaml`. Aucun seuil légal n'y figure : une valeur `null` désactive la règle (avertissement). Renseigner `max_days` (période d'essai) et `max_months` (non-concurrence) avec leur source pour les activer.
+- **Niveau 2, `--method embeddings`** : e5 des clauses, moyenne + maximum, régression logistique par document, étiquette = dossier, `train` seulement, graine fixée. `etics train-classifier` écrit le modèle dans `CLASSIFIER_MODEL_PATH`. Le score du document est reporté sur chacune de ses clauses.
+- **Niveau 3, `--method llm_zero|llm_fewshot|llm_rag|llm_rag_fewshot`** : un appel par clause (`--max-clauses` pour plafonner, `--dry-run` pour estimer), modèle `GROQ_MODEL_DETECTION`, cache disque, plafonds `LLM_MAX_CALLS_PER_RUN` / `LLM_TOKEN_BUDGET`. Les exemples viennent de `prompts/fewshot_examples.yaml` (12 synthétiques, à relire par l'équipe) ; si l'un ressemble à une clause `dev`/`test`, la commande refuse de démarrer. Les articles cités doivent figurer parmi ceux fournis (RAG), sinon la clause est rejetée et signalée.
+- **Verdict** : niveau maximum des clauses, toxique si ≥ `VERDICT_THRESHOLD_LEVEL` (provisoire, à choisir sur `dev` en M15 ; défaut 50). Aucune mesure de justesse au niveau clause.
 
 ## Ingestion d'un dossier (M6)
 

@@ -1,17 +1,31 @@
 """Composition root : seul endroit où l'on instancie les adaptateurs concrets."""
 
+from enum import StrEnum
 from pathlib import Path
 
 import groq
 from sqlalchemy import Engine
 
+from etics.application.document_detectors import (
+    ClassifierDocumentDetector,
+    PerClauseDocumentDetector,
+)
 from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
+from etics.application.llm_detector import LlmRagFewshotDetector
+from etics.application.ports.detection_repository import DetectionRepository, SplitRepository
 from etics.application.ports.llm_client import LLMClient
-from etics.application.ports.repositories import IngestionRepository, LegalReferenceRepository
+from etics.application.ports.repositories import (
+    IngestionRepository,
+    LegalReferenceRepository,
+    ToxicityRepository,
+)
+from etics.application.ports.toxicity_detector import DocumentDetector
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
+from etics.application.use_cases.assign_splits import AssignSplits
 from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.compute_quality import ComputeQuality
+from etics.application.use_cases.detect_toxicity import DetectToxicity
 from etics.application.use_cases.extract_contract import ExtractContract
 from etics.application.use_cases.ingest_document import IngestDocument
 from etics.application.use_cases.ingest_folder import IngestFolder
@@ -20,7 +34,11 @@ from etics.application.use_cases.load_legal_reference import LoadLegalReference
 from etics.application.use_cases.preview_extraction import PreviewExtraction
 from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
+from etics.application.use_cases.train_document_classifier import TrainDocumentClassifier
+from etics.domain.services.document_verdict import MaxLevelPolicy
+from etics.domain.services.splitting import SplitRatios
 from etics.infrastructure.config import Settings
+from etics.infrastructure.detection_config import load_rules_detector
 from etics.infrastructure.extraction.file_inventory import FileSystemInventory
 from etics.infrastructure.extraction.file_text_extractor import FileTextExtractor
 from etics.infrastructure.extraction.ocr import TesseractOcr
@@ -28,21 +46,33 @@ from etics.infrastructure.extraction.paragraph_splitter import BlankLineParagrap
 from etics.infrastructure.extraction.regex_anonymizer import RegexAnonymizer
 from etics.infrastructure.legal.article_parser import RegexLegalArticleParser
 from etics.infrastructure.llm.cache import DiskLlmCache
+from etics.infrastructure.llm.fewshot_library import load_fewshot_library
 from etics.infrastructure.llm.groq_client import GroqLLMClient
 from etics.infrastructure.llm.prompt_provider import FilePromptProvider
 from etics.infrastructure.llm.rate_limiter import TokenRateLimiter
 from etics.infrastructure.llm.stub_client import StubLLMClient
 from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog
+from etics.infrastructure.ml.embeddings_classifier import EmbeddingsDocumentClassifier
 from etics.infrastructure.persistence.database import create_db_engine
+from etics.infrastructure.persistence.detection_repository import (
+    PostgresDetectionRepository,
+    PostgresSplitRepository,
+)
 from etics.infrastructure.persistence.document_queries import (
     PostgresDocumentQueries,
     UnconfiguredDocumentQueries,
 )
 from etics.infrastructure.persistence.ingestion_repository import PostgresIngestionRepository
-from etics.infrastructure.persistence.other_repositories import PostgresLegalReferenceRepository
+from etics.infrastructure.persistence.other_repositories import (
+    PostgresLegalReferenceRepository,
+    PostgresToxicityRepository,
+)
 from etics.infrastructure.persistence.unconfigured import (
+    UnconfiguredDetectionRepository,
     UnconfiguredIngestionRepository,
     UnconfiguredLegalReferenceRepository,
+    UnconfiguredSplitRepository,
+    UnconfiguredToxicityRepository,
 )
 from etics.infrastructure.quality_config import load_quality_config
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
@@ -53,6 +83,8 @@ from etics.infrastructure.vector.e5_embedder import E5Embedder
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPTS_DIR = REPO_ROOT / "prompts"
 QUALITY_CONFIG = REPO_ROOT / "config" / "quality.yaml"
+DETECTION_CONFIG = REPO_ROOT / "config" / "detection.yaml"
+FEWSHOT_LIBRARY = PROMPTS_DIR / "fewshot_examples.yaml"
 TOKEN_LOG_NAME = "token_usage.jsonl"
 # Formats que `FileTextExtractor` sait lire.
 UPLOAD_EXTENSIONS = (".pdf", ".docx", ".txt")
@@ -183,4 +215,103 @@ def build_load_legal_reference(settings: Settings) -> LoadLegalReference:
 def build_search_legal_reference(settings: Settings) -> SearchLegalReference:
     return SearchLegalReference(
         embedder=E5Embedder(settings.embedding_model), store=ChromaStore(settings.chroma_path)
+    )
+
+
+class DetectionMethod(StrEnum):
+    RULES = "rules"
+    EMBEDDINGS = "embeddings"
+    LLM_ZERO = "llm_zero"
+    LLM_FEWSHOT = "llm_fewshot"
+    LLM_RAG = "llm_rag"
+    LLM_RAG_FEWSHOT = "llm_rag_fewshot"
+
+
+_LLM_OPTIONS = {
+    DetectionMethod.LLM_ZERO: (False, False),
+    DetectionMethod.LLM_FEWSHOT: (False, True),
+    DetectionMethod.LLM_RAG: (True, False),
+    DetectionMethod.LLM_RAG_FEWSHOT: (True, True),
+}
+
+
+def _engine_or_none(settings: Settings) -> Engine | None:
+    return create_db_engine(settings.database_url) if settings.database_url else None
+
+
+def _build_split_repository(settings: Settings) -> SplitRepository:
+    engine = _engine_or_none(settings)
+    return PostgresSplitRepository(engine) if engine else UnconfiguredSplitRepository()
+
+
+def _build_detection_repository(settings: Settings) -> DetectionRepository:
+    engine = _engine_or_none(settings)
+    return PostgresDetectionRepository(engine) if engine else UnconfiguredDetectionRepository()
+
+
+def _build_toxicity_repository(settings: Settings) -> ToxicityRepository:
+    engine = _engine_or_none(settings)
+    return PostgresToxicityRepository(engine) if engine else UnconfiguredToxicityRepository()
+
+
+def build_assign_splits(settings: Settings) -> AssignSplits:
+    ratios = SplitRatios(settings.split_train_pct, settings.split_dev_pct, settings.split_test_pct)
+    return AssignSplits(repository=_build_split_repository(settings), ratios=ratios)
+
+
+def _build_classifier(settings: Settings) -> EmbeddingsDocumentClassifier:
+    return EmbeddingsDocumentClassifier(
+        embedder=E5Embedder(settings.embedding_model),
+        model_path=settings.classifier_model_path,
+        threshold=settings.classifier_threshold,
+        seed=settings.split_seed,
+        regularization=settings.classifier_regularization,
+        cv_folds=settings.classifier_cv_folds,
+    )
+
+
+def build_train_classifier(settings: Settings) -> TrainDocumentClassifier:
+    return TrainDocumentClassifier(
+        repository=_build_detection_repository(settings), trainer=_build_classifier(settings)
+    )
+
+
+def _build_llm_detector(
+    settings: Settings, repository: DetectionRepository, method: DetectionMethod
+) -> LlmRagFewshotDetector:
+    use_rag, use_fewshot = _LLM_OPTIONS[method]
+    embedder = E5Embedder(settings.embedding_model)
+    library = load_fewshot_library(FEWSHOT_LIBRARY)
+    return LlmRagFewshotDetector(
+        llm=build_llm_client(settings, settings.groq_model_detection),
+        prompts=FilePromptProvider(PROMPTS_DIR),
+        embedder=embedder,
+        library=library,
+        retriever=build_search_legal_reference(settings) if use_rag else None,
+        use_rag=use_rag,
+        use_fewshot=use_fewshot,
+        rag_limit=settings.detection_rag_limit,
+        fewshot_k=settings.fewshot_k,
+        protected_texts=repository.clause_texts_outside_train() if use_fewshot else (),
+        leak_similarity=settings.fewshot_leak_similarity,
+    )
+
+
+def _build_document_detector(
+    settings: Settings, repository: DetectionRepository, method: DetectionMethod
+) -> DocumentDetector:
+    if method is DetectionMethod.RULES:
+        return PerClauseDocumentDetector(load_rules_detector(DETECTION_CONFIG))
+    if method is DetectionMethod.EMBEDDINGS:
+        return ClassifierDocumentDetector(_build_classifier(settings))
+    return PerClauseDocumentDetector(_build_llm_detector(settings, repository, method))
+
+
+def build_detect_toxicity(settings: Settings, method: DetectionMethod) -> DetectToxicity:
+    repository = _build_detection_repository(settings)
+    return DetectToxicity(
+        repository=repository,
+        toxicity=_build_toxicity_repository(settings),
+        detector=_build_document_detector(settings, repository, method),
+        policy=MaxLevelPolicy(settings.verdict_threshold_level),
     )
