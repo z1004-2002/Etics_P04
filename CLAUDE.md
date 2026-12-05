@@ -13,7 +13,7 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - `application` : cas d'usage, ports (`typing.Protocol`), DTO (pydantic autorisé, sans E/S).
 - `infrastructure` : adaptateurs (PostgreSQL, fichiers, Groq, Chroma, scikit-learn).
 - `interfaces` : CLI Typer, API FastAPI ; n'importent l'infrastructure que via `container.py`.
-- `container.py` : seul endroit qui instancie des adaptateurs concrets (injection par constructeur).
+- `container.py` : seul endroit qui instancie des adaptateurs concrets (injection par constructeur) ; la CLI/API y prennent aussi les `Settings` via `load_settings()`.
 - Appliqué par import-linter (`pyproject.toml`) ; `lint-imports` fait partie de `make check`.
 - Le front (`frontend/`) est hors `src/etics` et ne parle qu'à l'API.
 
@@ -46,4 +46,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - Cibles à venir : `db-init` (M3), `api` / `openapi` (M10), `ui` (M18).
 
 ## État
-- M0 à M3 (persistance PostgreSQL) réalisés. Prochain module : M4 (extraction de fichiers).
+- M0 à M4 (extraction de fichiers) réalisés. Prochain module : M5 (Groq et extraction pilotée par le LLM).

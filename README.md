@@ -47,7 +47,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `make install` / `make check` / `make test` / `make format` | environnement et qualité | M0 |
 | `make db-init` | créer les 6 tables et la vue (idempotent, ne supprime rien) | M3 |
 | `pytest -m integration` | tests PostgreSQL (schéma temporaire ; ignorés sans `DATABASE_URL`) | M3 |
-| `etics inspect`, `etics extract`, `etics ingest` | ingestion | M4–M6 |
+| `etics inspect <fichier>` | affiche les paragraphes numérotés (texte anonymisé) | M4 |
+| `etics extract`, `etics ingest` | extraction LLM et ingestion | M5–M6 |
 | `etics reference load / search` | référentiel juridique | M7 |
 | `etics detect`, `etics train-classifier`, `etics evaluate` | détection et évaluation | M8–M9 |
 | `make api`, `make openapi` | API HTTP | M10 |
@@ -60,7 +61,14 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M1 | domaine | fait |
 | M2 | ports, DTO, `IngestDocument` | fait |
 | M3 | persistance PostgreSQL | fait |
-| M4–M11 | extraction, LLM, qualité, référentiel, détection, évaluation, API, documentation | à venir |
+| M4 | extraction PDF/DOCX/TXT, nettoyage, anonymisation, paragraphes, `etics inspect` | fait |
+| M5–M11 | LLM, qualité, référentiel, détection, évaluation, API, documentation | à venir |
+
+## Extraction et anonymisation (M4)
+
+- Formats : PDF (pdfplumber), DOCX (python-docx), TXT. L'OCR Tesseract (`fra+eng`) est optionnel (`OCR_ENABLED=true`) et ne s'applique qu'aux pages sans texte.
+- Nettoyage limité à : lignes répétées en tête/pied de page, mots coupés par un tiret, espaces, regroupement en paragraphes.
+- Anonymisation par expressions régulières : e-mails, téléphones français, IBAN, numéros de sécurité sociale, noms précédés d'une civilité. **Non couverts** : adresses postales, dates de naissance, noms sans civilité.
 
 ## Garde-fous
 

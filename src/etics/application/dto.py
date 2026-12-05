@@ -119,3 +119,14 @@ class VectorHit:
     text: str
     score: float
     metadata: Mapping[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class InspectionReport:
+    """Ce que `etics inspect` affiche : métadonnées et paragraphes anonymisés."""
+
+    sha256: str
+    file_format: str
+    nb_pages: int | None
+    ocr_used: bool
+    paragraphs: tuple[Paragraph, ...]

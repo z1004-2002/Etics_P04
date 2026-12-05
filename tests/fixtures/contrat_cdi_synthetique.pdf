@@ -1,0 +1,60 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [4 0 R 6 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>
+endobj
+4 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 5 0 R >>
+endobj
+5 0 obj
+<< /Length 565 >>
+stream
+BT /F1 11 Tf
+1 0 0 1 56 790 Tm (ACME Conseil SAS - Contrat de travail) Tj
+1 0 0 1 56 774 Tm (CONTRAT DE TRAVAIL A DUREE INDETERMINEE) Tj
+1 0 0 1 56 758 Tm (Entre la societe ACME Conseil SAS, representee par Madame Claire Martin,) Tj
+1 0 0 1 56 742 Tm (et Monsieur Paul Durand, joignable au 06 12 34 56 78 ou paul.durand@example.org.) Tj
+1 0 0 1 56 726 Tm (Article 1 - Fonctions) Tj
+1 0 0 1 56 710 Tm (Le salarie est engage en qualite de developpeur. Il exercera ses fonc-) Tj
+1 0 0 1 56 694 Tm (tions au siege de la societe.) Tj
+1 0 0 1 56 678 Tm (Page 1 / 2) Tj
+ET
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 462 >>
+stream
+BT /F1 11 Tf
+1 0 0 1 56 790 Tm (ACME Conseil SAS - Contrat de travail) Tj
+1 0 0 1 56 774 Tm (Article 2 - Remuneration) Tj
+1 0 0 1 56 758 Tm (Le salaire mensuel brut est de 2 000 euros pour 35 heures par semaine.) Tj
+1 0 0 1 56 742 Tm (Le virement est effectue sur le compte FR76 3000 6000 0112 3456 7890 189.) Tj
+1 0 0 1 56 726 Tm (Article 3 - Periode d'essai) Tj
+1 0 0 1 56 710 Tm (La periode d'essai est de quatre mois.) Tj
+1 0 0 1 56 694 Tm (Page 2 / 2) Tj
+ET
+endstream
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000218 00000 n 
+0000000344 00000 n 
+0000000960 00000 n 
+0000001086 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+1599
+%%EOF

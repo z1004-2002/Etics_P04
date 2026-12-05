@@ -1,0 +1,86 @@
+"""Générateur de PDF synthétiques (texte uniquement) pour les tests ; aucune donnée réelle."""
+
+from collections.abc import Sequence
+from pathlib import Path
+
+PAGE_HEIGHT = 842
+LEFT_MARGIN = 56
+LINE_HEIGHT = 16
+FIRST_LINE_Y = 790
+
+SYNTHETIC_CONTRACT_PAGES: tuple[tuple[str, ...], ...] = (
+    (
+        "ACME Conseil SAS - Contrat de travail",
+        "CONTRAT DE TRAVAIL A DUREE INDETERMINEE",
+        "Entre la societe ACME Conseil SAS, representee par Madame Claire Martin,",
+        "et Monsieur Paul Durand, joignable au 06 12 34 56 78 ou paul.durand@example.org.",
+        "Article 1 - Fonctions",
+        "Le salarie est engage en qualite de developpeur. Il exercera ses fonc-",
+        "tions au siege de la societe.",
+        "Page 1 / 2",
+    ),
+    (
+        "ACME Conseil SAS - Contrat de travail",
+        "Article 2 - Remuneration",
+        "Le salaire mensuel brut est de 2 000 euros pour 35 heures par semaine.",
+        "Le virement est effectue sur le compte FR76 3000 6000 0112 3456 7890 189.",
+        "Article 3 - Periode d'essai",
+        "La periode d'essai est de quatre mois.",
+        "Page 2 / 2",
+    ),
+)
+
+
+def _escape(text: str) -> bytes:
+    raw = text.encode("cp1252", errors="replace")
+    return raw.replace(b"\\", b"\\\\").replace(b"(", b"\\(").replace(b")", b"\\)")
+
+
+def _content_stream(lines: Sequence[str]) -> bytes:
+    parts = [b"BT /F1 11 Tf"]
+    for index, line in enumerate(lines):
+        y = FIRST_LINE_Y - index * LINE_HEIGHT
+        parts.append(b"1 0 0 1 %d %d Tm (" % (LEFT_MARGIN, y) + _escape(line) + b") Tj")
+    parts.append(b"ET")
+    return b"\n".join(parts)
+
+
+def build_pdf(pages: Sequence[Sequence[str]]) -> bytes:
+    """PDF valide ; une page sans ligne produit une page blanche (sans texte)."""
+    page_ids = [4 + 2 * i for i in range(len(pages))]
+    objects: dict[int, bytes] = {
+        1: b"<< /Type /Catalog /Pages 2 0 R >>",
+        2: b"<< /Type /Pages /Kids [%s] /Count %d >>"
+        % (b" ".join(b"%d 0 R" % i for i in page_ids), len(pages)),
+        3: b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+    }
+    for page_id, lines in zip(page_ids, pages, strict=True):
+        stream = _content_stream(lines)
+        objects[page_id] = (
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 %d] /Resources << /Font << /F1 3 0 R"
+            b" >> >> /Contents %d 0 R >>" % (PAGE_HEIGHT, page_id + 1)
+        )
+        objects[page_id + 1] = b"<< /Length %d >>\nstream\n" % len(stream) + stream + b"\nendstream"
+    body = bytearray(b"%PDF-1.4\n")
+    offsets: dict[int, int] = {}
+    for number in sorted(objects):
+        offsets[number] = len(body)
+        body += b"%d 0 obj\n" % number + objects[number] + b"\nendobj\n"
+    xref_at = len(body)
+    body += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    for number in sorted(objects):
+        body += b"%010d 00000 n \n" % offsets[number]
+    body += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref_at,
+    )
+    return bytes(body)
+
+
+def write_synthetic_contract(path: Path) -> Path:
+    path.write_bytes(build_pdf(SYNTHETIC_CONTRACT_PAGES))
+    return path
+
+
+if __name__ == "__main__":
+    write_synthetic_contract(Path(__file__).parent / "contrat_cdi_synthetique.pdf")
