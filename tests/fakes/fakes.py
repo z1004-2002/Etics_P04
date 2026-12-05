@@ -16,6 +16,7 @@ from etics.application.dto import (
     IngestedDocument,
     Paragraph,
     PromptTemplate,
+    StoredDocument,
 )
 from etics.application.errors import ExtractionRejectedError, TextExtractionError
 
@@ -143,3 +144,18 @@ class FakePlanner:
 
     def plan(self, document: AnonymizedDocument) -> ExtractionPlan:
         return ExtractionPlan("fake-model", 1, 0, 100)
+
+
+class InMemoryRawDocumentStore:
+    """Range les fichiers en mémoire ; un contenu déjà vu est signalé comme présent."""
+
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+
+    def save(self, filename: str, content: bytes) -> StoredDocument:
+        sha256 = hashlib.sha256(content).hexdigest()
+        for name, existing in self.files.items():
+            if existing == content:
+                return StoredDocument(name, sha256, already_present=True)
+        self.files[filename] = content
+        return StoredDocument(filename, sha256, already_present=False)

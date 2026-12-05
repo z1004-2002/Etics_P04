@@ -25,3 +25,7 @@ class LLMResponseError(EticsError):
 
 class ConfigurationError(EticsError):
     """Un paramètre ou un fichier de configuration est manquant ou invalide."""
+
+
+class UploadRejectedError(EticsError):
+    """Un fichier déposé est refusé, avec un motif exploitable (format, taille, nom)."""

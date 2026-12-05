@@ -204,3 +204,25 @@ class IngestReport:
 
     def count(self, status: IngestStatus) -> int:
         return sum(1 for item in self.items if item.status is status)
+
+
+@dataclass(frozen=True)
+class StoredDocument:
+    """Fichier brut rangé dans le dossier des nouveaux documents."""
+
+    filename: str
+    sha256: str
+    already_present: bool
+
+
+class UploadStatus(StrEnum):
+    SAVED = "saved"
+    DUPLICATE = "duplicate"
+    CHECKED = "checked"
+
+
+@dataclass(frozen=True)
+class UploadResult:
+    status: UploadStatus
+    filename: str
+    sha256: str

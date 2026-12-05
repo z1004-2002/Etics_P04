@@ -1,7 +1,8 @@
 """Aperçu visuel du front (export Claude Design), sans connexion aux données.
 
-Chaque écran de l'export est servi tel quel sur sa propre route ; une coque de navigation
-permet de passer de l'un à l'autre. TODO(M10, M18) : brancher les écrans sur `/api/v1`.
+Chaque écran de l'export est servi tel quel, sous le nom de fichier que ses propres liens de
+navigation utilisent (`Main.dc.html`, `Desaccords.dc.html`…) : la navigation d'origine fonctionne
+donc sans rien modifier. TODO(M10, M18) : brancher les écrans sur `/api/v1`.
 """
 
 import base64
@@ -9,36 +10,50 @@ import gzip
 import json
 import re
 from dataclasses import dataclass
-from html import escape
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
 
-DESIGN_DIR = Path(__file__).resolve().parents[4] / "frontend" / "design"
+from etics.application.errors import UploadRejectedError
+from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
+from etics.container import build_store_uploaded_document, load_settings
+from etics.domain.errors import EticsError
+
+FRONTEND_DIR = Path(__file__).resolve().parents[4] / "frontend"
+DESIGN_DIR = FRONTEND_DIR / "design"
+APP_DIR = FRONTEND_DIR / "app"
 
 _BUNDLE_BLOCK = r'<script type="__bundler/{name}">(.*?)</script>'
 
 
 @dataclass(frozen=True)
 class Screen:
-    slug: str
-    label: str
+    filename: str
     html: str
 
 
-# Ordre et noms des écrans de l'export (page_order), hors diagrammes UML de base de données.
-_SLUGS = (
-    ("documents", "Liste des documents"),
-    ("document", "Document"),
-    ("contrat", "Contrat structuré"),
-    ("desaccords", "File des désaccords"),
-    ("metriques", "Métriques"),
-    ("droit", "Chatbot droit du travail"),
-    ("import", "Import"),
-    ("etats", "États (chargement, vide, erreur)"),
-    ("base", "Base de données (UML)"),
-    ("entrepot", "Entrepôt (UML)"),
+# Noms de fichier visés par les liens de l'export, dans l'ordre de `page_order`.
+_FILENAMES = (
+    "Main.dc.html",
+    "Document.dc.html",
+    "Fiche.dc.html",
+    "Desaccords.dc.html",
+    "Metriques.dc.html",
+    "DroitTravail.dc.html",
+    "Import.dc.html",
+    "Etats.dc.html",
+    "BaseDonnees.dc.html",
+    "Entrepot.dc.html",
+)
+HOME_SCREEN = "Main.dc.html"
+ASSISTANT_SCREEN = "Assistant.dc.html"
+IMPORT_SCREEN = "Import.dc.html"
+# Écrans de l'export remplacés par une version de `frontend/app/` (même nom de fichier).
+_REPLACEMENTS = {"DroitTravail.dc.html": ASSISTANT_SCREEN, IMPORT_SCREEN: IMPORT_SCREEN}
+_NAV_REWRITES = (
+    ("DroitTravail.dc.html", ASSISTANT_SCREEN),
+    (">Droit du travail<", ">Assistant IA<"),
 )
 
 
@@ -58,52 +73,117 @@ def load_screens(design_dir: Path = DESIGN_DIR) -> list[Screen]:
     manifest = json.loads(_block(source, "manifest"))
     order = json.loads(_block(source, "page_order"))
     screens = []
-    for (slug, label), key in zip(_SLUGS, order, strict=True):
+    for filename, key in zip(_FILENAMES, order, strict=True):
         entry = manifest[key]
         raw = base64.b64decode(entry["data"])
         html = (gzip.decompress(raw) if entry.get("compressed") else raw).decode("utf-8")
-        screens.append(Screen(slug, label, html))
+        screens.append(Screen(filename, html))
     return screens
 
 
-def _shell(screens: list[Screen], current: str) -> str:
-    links = "".join(
-        f'<a href="/{s.slug}"{" class=on" if s.slug == current else ""}>{escape(s.label)}</a>'
-        for s in screens
-    )
+def _with_assistant_navigation(html: str) -> str:
+    """Adapte le menu des écrans de l'export en mémoire ; le fichier source reste intact."""
+    for old, new in _NAV_REWRITES:
+        html = html.replace(old, new)
+    return html
+
+
+def screens_by_filename() -> dict[str, Screen]:
+    """Écrans servis : export de design (menu adapté) + page de l'assistant."""
+    served = {
+        s.filename: Screen(s.filename, _with_assistant_navigation(s.html))
+        for s in load_screens()
+        if s.filename not in _REPLACEMENTS
+    }
+    for name in {ASSISTANT_SCREEN, IMPORT_SCREEN}:
+        served[name] = Screen(name, (APP_DIR / name).read_text(encoding="utf-8"))
+    return served
+
+
+_NAV = (
+    ("Main.dc.html", "Documents"),
+    ("Desaccords.dc.html", "Désaccords"),
+    ("Metriques.dc.html", "Métriques"),
+    ("Assistant.dc.html", "Assistant IA"),
+    ("BaseDonnees.dc.html", "Données"),
+    ("Import.dc.html", "Import"),
+)
+
+_NOT_FOUND_STYLE = (
+    "body{margin:0;min-height:100vh;background:#F4F8FB;color:#12222E;"
+    "font-family:Inter,system-ui,sans-serif}"
+    "header{background:#fff;border-bottom:1px solid #D6E2EA}"
+    ".bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;"
+    "align-items:center;gap:24px}"
+    ".brand{text-decoration:none;color:#12222E;display:flex;flex-direction:column}"
+    ".brand b{font-family:'Exo 2',Inter,sans-serif;font-size:21px;letter-spacing:.06em}"
+    ".brand span{font-size:12px;color:#4A5B68}"
+    "nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}"
+    "nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;"
+    "text-decoration:none;color:#4A5B68;font-weight:500;font-size:14px;"
+    "border-bottom:3px solid transparent}"
+    "nav a:hover{color:#12222E;border-bottom-color:#EC3A82}"
+    "main{max-width:720px;margin:0 auto;padding:96px 32px;text-align:center}"
+    ".code{font-family:'Exo 2',Inter,sans-serif;font-weight:700;font-size:96px;color:#EC3A82;"
+    "margin:0;line-height:1}"
+    "h1{font-family:'Exo 2',Inter,sans-serif;font-size:28px;margin:16px 0 8px}"
+    "p{color:#4A5B68;font-size:15px;margin:0 0 28px}"
+    ".back{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;"
+    "border-radius:8px;background:#0A6E96;color:#fff;font-weight:600;font-size:14px;"
+    "text-decoration:none}"
+)
+
+
+def not_found_page() -> str:
+    """Page 404 aux couleurs du design, avec la même navigation principale."""
+    links = "".join(f'<a href="/{name}">{label}</a>' for name, label in _NAV)
     return (
-        '<!doctype html><html lang="fr"><meta charset="utf-8"><title>ETICS</title>'
-        "<style>html,body{height:100%;margin:0;font:14px system-ui,sans-serif}"
-        "body{display:flex;flex-direction:column}"
-        "nav{display:flex;gap:4px;flex-wrap:wrap;padding:8px;background:#1f1e1d}"
-        "nav a{color:#ddd;text-decoration:none;padding:6px 10px;border-radius:6px}"
-        "nav a.on,nav a:hover{background:#44423f;color:#fff}"
-        "iframe{flex:1;border:0;width:100%;background:#fff}</style>"
-        f'<nav>{links}</nav><iframe src="/ecran/{current}" title="{current}"></iframe></html>'
+        '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<title>ETICS — Page introuvable</title><style>{_NOT_FOUND_STYLE}</style></head><body>"
+        '<header><div class="bar"><a class="brand" href="/"><b>ETICS</b>'
+        "<span>Vérification des clauses toxiques</span></a>"
+        '<nav aria-label="Navigation principale">'
+        f"{links}</nav></div></header>"
+        '<main><p class="code" aria-hidden="true">404</p><h1>Page introuvable</h1>'
+        "<p>Cette adresse ne correspond à aucun écran d'ETICS.</p>"
+        '<a class="back" href="/">Retour à la liste des documents</a></main></body></html>'
     )
 
 
-def create_visual_app() -> FastAPI:
-    """Application FastAPI de prévisualisation (aucune donnée, aucun appel à la base)."""
-    screens = load_screens()
-    by_slug = {s.slug: s for s in screens}
+def create_visual_app(uploads: StoreUploadedDocument | None = None) -> FastAPI:
+    """Aperçu visuel : aucune lecture de la base ; seul le dépôt de fichiers écrit sur disque."""
+    by_filename = screens_by_filename()
+    store_upload = uploads or build_store_uploaded_document(load_settings())
     app = FastAPI(title="ETICS — aperçu visuel", docs_url=None, redoc_url=None)
 
-    @app.get("/", response_class=HTMLResponse)
-    def home() -> str:
-        return _shell(screens, screens[0].slug)
-
-    @app.get("/ecran/{slug}", response_class=HTMLResponse)
-    def screen(slug: str) -> HTMLResponse:
-        found = by_slug.get(slug)
+    def serve(filename: str) -> HTMLResponse:
+        found = by_filename.get(filename)
         if found is None:
-            return HTMLResponse("Écran inconnu.", status_code=404)
+            return HTMLResponse(not_found_page(), status_code=404)
         return HTMLResponse(found.html)
 
-    @app.get("/{slug}", response_class=HTMLResponse)
-    def page(slug: str) -> HTMLResponse:
-        if slug not in by_slug:
-            return HTMLResponse("Écran inconnu.", status_code=404)
-        return HTMLResponse(_shell(screens, slug))
+    @app.post("/upload")
+    async def upload(request: Request, filename: str, mode: str = "reel") -> JSONResponse:
+        """Reçoit le fichier en corps brut ; `mode=simulation` contrôle sans enregistrer."""
+        try:
+            result = store_upload.execute(
+                filename, await request.body(), dry_run=mode == "simulation"
+            )
+        except UploadRejectedError as error:
+            return JSONResponse({"status": "rejected", "message": str(error)}, status_code=422)
+        except EticsError as error:
+            return JSONResponse({"status": "error", "message": str(error)}, status_code=500)
+        return JSONResponse(
+            {"status": result.status.value, "filename": result.filename, "sha256": result.sha256}
+        )
+
+    @app.get("/", response_class=HTMLResponse)
+    def home() -> HTMLResponse:
+        return serve(HOME_SCREEN)
+
+    @app.get("/{filename}", response_class=HTMLResponse)
+    def screen(filename: str) -> HTMLResponse:
+        return serve(filename)
 
     return app

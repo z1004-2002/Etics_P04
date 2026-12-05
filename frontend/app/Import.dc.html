@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETICS — Import</title>
+<style>
+:root{--bg:#F4F8FB;--ink:#12222E;--muted:#4A5B68;--line:#D6E2EA;--field:#B9C9D4;--blue:#0A6E96;--pink:#EC3A82;--green:#1E7A46;--red:#B42318}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
+.brand{text-decoration:none;color:inherit;display:flex;flex-direction:column}
+.brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+nav a:hover{color:var(--ink)}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
+main{max-width:1080px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:22px}
+h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
+.lead{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:760px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px;display:flex;flex-direction:column;gap:20px}
+.drop{position:relative;border:2px dashed #1EAEE0;background:#F0FAFE;border-radius:12px;padding:36px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;cursor:pointer}
+.drop.over{background:#DDF3FB}
+.drop strong{font-size:17px}.drop u{color:var(--blue)}
+.drop small{font-size:13px;color:var(--muted)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.drop:focus-within{outline:3px solid var(--pink);outline-offset:2px}
+.picked{display:flex;align-items:center;gap:12px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.picked[hidden]{display:none}
+.picked .n{flex:1;display:flex;flex-direction:column}
+.picked .n b{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px}
+.picked .n span{font-size:12px;color:var(--muted)}
+.x{width:40px;height:40px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--muted);cursor:pointer;font-size:18px}
+fieldset{border:0;margin:0;padding:0}
+legend{font-size:14px;font-weight:700;margin-bottom:10px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media (max-width:700px){.modes{grid-template-columns:1fr}}
+.mode{display:flex;flex-direction:column;gap:6px;border-radius:10px;padding:14px 16px;cursor:pointer;border:1px solid var(--field);background:#fff}
+.mode.on{border:2px solid var(--blue);background:#F0FAFE;padding:13px 15px}
+.mode .t{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}
+.mode input{width:18px;height:18px;accent-color:var(--blue)}
+.mode .d{font-size:13px;line-height:1.5;color:var(--muted);padding-left:28px}
+.go{min-height:48px;padding:0 22px;border:0;border-radius:10px;background:var(--blue);color:#fff;font-weight:600;font-size:15px;cursor:pointer;align-self:flex-start;font-family:inherit}
+.go:disabled{opacity:.5;cursor:not-allowed}
+h2{margin:0;font-family:"Exo 2",Inter,sans-serif;font-size:18px}
+ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #E6EEF3;border-radius:10px;padding:12px 14px}
+.badge{display:inline-flex;align-items:center;font-size:13px;font-weight:600;border-radius:6px;padding:3px 8px;min-width:100px;border:1px solid}
+.ok{color:var(--green);background:#E6F4EA;border-color:#9FD3B0}
+.ko{color:var(--red);background:#FDE7E4;border-color:#F4A9A0}
+.run{color:var(--blue);background:#E3F5FC;border-color:#1EAEE0}
+.dup{color:#8A5A00;background:#FFF6E5;border-color:#F0D49A}
+.file{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;font-weight:600}
+.mode-tag{font-size:12px;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 8px}
+.msg{flex:1 1 260px;font-size:14px;color:#24343F}
+.empty{font-size:14px;color:var(--muted);margin:12px 0 0}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<nav aria-label="Navigation principale">
+<a href="Main.dc.html">Documents</a>
+<a href="Desaccords.dc.html">Désaccords</a>
+<a href="Metriques.dc.html">Métriques</a>
+<a href="Assistant.dc.html">Assistant IA</a>
+<a href="BaseDonnees.dc.html">Données</a>
+<a href="Import.dc.html" aria-current="page">Import</a>
+</nav>
+</div></header>
+
+<main>
+<div>
+<h1>Importer un contrat</h1>
+<p class="lead">Le fichier est rangé dans le dossier <code>dataset/new</code> du projet, tel quel. Il n'est pas encore analysé : l'extraction se lance ensuite avec <code>etics ingest</code> (le texte est alors anonymisé avant tout envoi au LLM). Aucune donnée personnelle n'est saisie ici.</p>
+</div>
+
+<form class="card" id="form">
+<label class="drop" id="drop">
+<strong>Déposez un fichier ici ou <u>parcourez</u></strong>
+<small>Formats acceptés : PDF, DOCX, TXT · taille maximale définie par le serveur</small>
+<input type="file" id="file" accept=".pdf,.docx,.txt">
+</label>
+
+<div class="picked" id="picked" hidden>
+<div class="n"><b id="pname"></b><span id="psize"></span></div>
+<button class="x" id="clear" type="button" aria-label="Retirer le fichier">×</button>
+</div>
+
+<fieldset>
+<legend>Mode d'import</legend>
+<div class="modes">
+<label class="mode on" id="m-reel"><span class="t"><input type="radio" name="mode" value="reel" checked>Enregistrer</span><span class="d">Range le fichier dans <code>dataset/new</code>. Un fichier au contenu identique n'est jamais dupliqué.</span></label>
+<label class="mode" id="m-simulation"><span class="t"><input type="radio" name="mode" value="simulation">Simulation</span><span class="d">Contrôle le format et la taille, sans rien enregistrer.</span></label>
+</div>
+</fieldset>
+
+<button class="go" id="go" type="submit" disabled>Importer le fichier</button>
+</form>
+
+<section class="card" aria-label="Suivi des imports">
+<h2>Suivi des imports</h2>
+<p class="empty" id="empty">Aucun import pour l'instant dans cette session.</p>
+<ul id="results" aria-live="polite"></ul>
+</section>
+</main>
+
+<script>
+let picked = null;
+const $ = (id) => document.getElementById(id);
+const mode = () => document.querySelector("input[name=mode]:checked").value;
+const LABELS = {reel: "Enregistrement", simulation: "Simulation"};
+const BADGES = {
+  saved: ["ok", "Enregistré"], checked: ["ok", "Contrôlé"], duplicate: ["dup", "Déjà présent"],
+  rejected: ["ko", "Rejeté"], error: ["ko", "Erreur"], run: ["run", "En cours"]
+};
+
+function size(bytes) { return bytes < 1048576 ? Math.max(1, Math.round(bytes / 1024)) + " Ko" : (bytes / 1048576).toFixed(1) + " Mo"; }
+
+function pick(file) {
+  picked = file;
+  $("picked").hidden = !file;
+  $("go").disabled = !file;
+  if (file) { $("pname").textContent = file.name; $("psize").textContent = "Fichier sélectionné · " + size(file.size); }
+}
+
+function addRow(name, m) {
+  $("empty").hidden = true;
+  const li = document.createElement("li");
+  const badge = document.createElement("span");
+  const file = document.createElement("span"); file.className = "file"; file.textContent = name;
+  const tag = document.createElement("span"); tag.className = "mode-tag"; tag.textContent = LABELS[m];
+  const msg = document.createElement("span"); msg.className = "msg";
+  li.append(badge, file, tag, msg);
+  $("results").prepend(li);
+  return (status, text) => { const [cls, label] = BADGES[status]; badge.className = "badge " + cls; badge.textContent = label; msg.textContent = text; };
+}
+
+const MESSAGES = {
+  saved: (r) => "Enregistré dans dataset/new sous le nom « " + r.filename + " ».",
+  checked: () => "Fichier valide ; rien n'a été enregistré (simulation).",
+  duplicate: (r) => "Contenu identique à « " + r.filename + " » déjà présent : rien n'a été écrit."
+};
+
+async function send() {
+  const m = mode(), file = picked;
+  const update = addRow(file.name, m);
+  update("run", "Envoi au serveur…");
+  try {
+    const response = await fetch("/upload?mode=" + m + "&filename=" + encodeURIComponent(file.name), {method: "POST", body: file});
+    const body = await response.json();
+    if (response.ok) update(body.status, MESSAGES[body.status](body));
+    else update(body.status === "rejected" ? "rejected" : "error", (body.status === "rejected" ? "Rejeté : « " : "Erreur : « ") + body.message + " »");
+  } catch (e) {
+    update("error", "Le serveur est injoignable (l'aperçu est-il lancé avec make ui ?).");
+  }
+}
+
+$("file").addEventListener("change", (e) => pick(e.target.files[0] || null));
+$("clear").addEventListener("click", () => { $("file").value = ""; pick(null); });
+$("form").addEventListener("submit", (e) => { e.preventDefault(); if (picked) { send(); $("file").value = ""; pick(null); } });
+document.querySelectorAll("input[name=mode]").forEach((r) => r.addEventListener("change", () => {
+  for (const k of ["reel", "simulation"]) $("m-" + k).classList.toggle("on", mode() === k);
+  $("go").textContent = mode() === "simulation" ? "Lancer la simulation" : "Importer le fichier";
+}));
+const drop = $("drop");
+["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop", (e) => { if (e.dataTransfer.files[0]) pick(e.dataTransfer.files[0]); });
+</script>
+</body>
+</html>

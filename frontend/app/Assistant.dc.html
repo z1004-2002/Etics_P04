@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETICS — Assistant IA</title>
+<style>
+:root{--bg:#F4F8FB;--ink:#12222E;--muted:#4A5B68;--line:#D6E2EA;--field:#B9C9D4;--blue:#0A6E96;--pink:#EC3A82;--pink-dark:#B8175A;--pink-bg:#FDE8F1;--green:#1E7A46}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
+.brand{text-decoration:none;display:flex;flex-direction:column;border-left:0}
+.brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+nav a:hover{color:var(--ink)}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
+.pill{font-size:12px;font-weight:600;color:var(--pink-dark);background:var(--pink-bg);border-radius:999px;padding:4px 10px}
+main{max-width:1440px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:20px}
+h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
+.lead{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:820px}
+.layout{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:20px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:1fr}}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px}
+.card h2{margin:0 0 10px;font-family:"Exo 2",Inter,sans-serif;font-size:18px}
+label.sel{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600;color:var(--muted)}
+select,input[type=text]{min-height:44px;border:1px solid var(--field);border-radius:8px;padding:0 12px;font-size:14px;color:var(--ink);background:#fff;font-family:inherit}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:12px 0 0;font-size:13px}
+.fields dt{color:var(--muted)}.fields dd{margin:0;font-weight:600}
+.field{padding:6px 8px;border-radius:8px;border:1px solid transparent}
+.clause{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:10px;scroll-margin-top:16px}
+.clause h3{margin:0 0 4px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.clause p{margin:0;font-size:13px;line-height:1.5;color:#27404F}
+.tag{font-size:11px;font-weight:700;color:var(--pink-dark);background:var(--pink-bg);border-radius:999px;padding:2px 8px}
+.tag.ok{color:var(--green);background:#E5F4EB}
+.hit{border-color:var(--pink)!important;background:#FFF6FA;box-shadow:0 0 0 3px var(--pink-bg)}
+.chat{display:flex;flex-direction:column;gap:12px;min-height:560px}
+.log{flex:1;display:flex;flex-direction:column;gap:12px;overflow:auto;max-height:520px;padding-right:4px}
+.msg{max-width:92%;padding:10px 14px;border-radius:12px;font-size:14px;line-height:1.5;white-space:pre-wrap}
+.msg.user{align-self:flex-end;background:var(--blue);color:#fff}
+.msg.bot{align-self:flex-start;background:#EEF4F8;border:1px solid var(--line)}
+.msg.refuse{background:#FFF6E5;border-color:#F0D49A}
+.cites{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cite{min-height:32px;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:999px;padding:0 12px;font-size:12px;font-weight:600;cursor:pointer}
+.cite:hover{background:var(--blue);color:#fff}
+.legal{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:36px;border:1px solid var(--field);background:#fff;border-radius:999px;padding:0 14px;font-size:13px;cursor:pointer;font-family:inherit}
+.chip:hover{border-color:var(--blue);color:var(--blue)}
+form{display:flex;gap:10px}
+form input{flex:1}
+.send{min-height:44px;padding:0 18px;border:0;border-radius:8px;background:var(--blue);color:#fff;font-weight:600;font-size:14px;cursor:pointer;font-family:inherit}
+.ghost{min-height:36px;border:1px solid var(--field);background:#fff;border-radius:8px;padding:0 12px;font-size:13px;cursor:pointer;font-family:inherit;color:var(--muted)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<nav aria-label="Navigation principale">
+<a href="Main.dc.html">Documents</a>
+<a href="Desaccords.dc.html">Désaccords</a>
+<a href="Metriques.dc.html">Métriques</a>
+<a href="Assistant.dc.html" aria-current="page">Assistant IA</a>
+<a href="BaseDonnees.dc.html">Données</a>
+<a href="Import.dc.html">Import</a>
+</nav>
+<span class="pill">Données d'exemple · assistant non connecté</span>
+</div></header>
+
+<main>
+<div>
+<h1>Assistant IA</h1>
+<p class="lead">Posez des questions sur <strong>un seul contrat</strong> : l'assistant répond uniquement à partir de ses clauses, de ses champs extraits et des détections affichées ci-dessous, et cite ses sources. Hors de ce contexte, il déclare ne pas pouvoir répondre.</p>
+</div>
+
+<div class="layout">
+<section class="card" aria-label="Contrat ouvert">
+<label class="sel">Contrat ouvert
+<select id="doc"></select></label>
+<h2 style="margin-top:16px">Champs extraits</h2>
+<dl class="fields" id="fields"></dl>
+<h2 style="margin-top:16px">Clauses</h2>
+<div id="clauses"></div>
+</section>
+
+<section class="card chat" aria-label="Conversation">
+<div class="row"><h2 style="margin:0">Conversation</h2><button class="ghost" id="reset" type="button">Nouvelle conversation</button></div>
+<div class="log" id="log" role="log" aria-live="polite"></div>
+<div class="chips" id="chips"></div>
+<form id="form"><input id="q" type="text" placeholder="Votre question sur ce contrat…" aria-label="Votre question" autocomplete="off"><button class="send" type="submit">Envoyer</button></form>
+</section>
+</div>
+</main>
+
+<script>
+// Démonstration sans serveur : contrats fictifs et réponses locales.
+// TODO(M18/M19) : remplacer `answer()` par un appel à POST /api/v1/chat (la vérification des
+// citations et la décision de répondre appartiennent au serveur, pas à cette page).
+const DOCS = {
+  demo_cdi_001: {
+    label: "demo_cdi_001 · CDI",
+    fields: [
+      ["employeur", "Employeur", "Société Exemple SAS"],
+      ["poste", "Poste", "Chargé de projet"],
+      ["essai", "Période d'essai", "2 mois"],
+      ["preavis", "Préavis", "1 mois"],
+      ["duree", "Durée hebdomadaire", "35 h"],
+      ["salaire", "Salaire", "2 100 € brut / mois"],
+      ["conges", "Congés payés", "25 jours ouvrés"]
+    ],
+    clauses: [
+      {id: "C1", title: "Fonctions", text: "Le salarié est engagé en qualité de chargé de projet et exerce ses fonctions au siège de la société.", flag: null},
+      {id: "C2", title: "Période d'essai", text: "Le contrat est soumis à une période d'essai de deux mois, renouvelable une fois d'un commun accord.", flag: null},
+      {id: "C3", title: "Rémunération", text: "Le salarié perçoit une rémunération brute mensuelle de 2 100 euros pour 35 heures par semaine.", flag: null},
+      {id: "C4", title: "Non-concurrence", text: "Pendant 24 mois après la rupture du contrat, le salarié s'interdit de travailler pour tout concurrent en France, sans contrepartie financière.", flag: ["toxique juridiquement", 82]},
+      {id: "C5", title: "Mobilité", text: "L'employeur peut modifier le lieu de travail du salarié, sans son accord, sur l'ensemble du territoire.", flag: ["toxique moralement", 55]}
+    ]
+  },
+  demo_cdd_002: {
+    label: "demo_cdd_002 · CDD",
+    fields: [
+      ["employeur", "Employeur", "Atelier Exemple"],
+      ["poste", "Poste", "Assistant administratif"],
+      ["essai", "Période d'essai", "non précisée"],
+      ["preavis", "Préavis", "non précisé"],
+      ["duree", "Durée hebdomadaire", "28 h"],
+      ["salaire", "Salaire", "1 400 € brut / mois"],
+      ["conges", "Congés payés", "non précisés"]
+    ],
+    clauses: [
+      {id: "C1", title: "Objet", text: "Contrat à durée déterminée de six mois pour faire face à un accroissement temporaire d'activité.", flag: null},
+      {id: "C2", title: "Horaires", text: "Le salarié travaille 28 heures par semaine, réparties du lundi au jeudi.", flag: null},
+      {id: "C3", title: "Confidentialité", text: "Le salarié s'engage à ne divulguer aucune information interne de l'entreprise, pendant et après le contrat, sans limite de durée.", flag: ["toxique moralement", 40]}
+    ]
+  }
+};
+
+const TOPICS = [
+  {words: ["essai"], field: "essai", clause: "Période d'essai"},
+  {words: ["salaire", "remuneration", "paye", "paie", "brut", "euros"], field: "salaire", clause: "Rémunération"},
+  {words: ["preavis"], field: "preavis"},
+  {words: ["conge", "conges", "vacances"], field: "conges"},
+  {words: ["heure", "heures", "hebdomadaire", "horaire", "horaires", "semaine"], field: "duree"},
+  {words: ["employeur", "societe", "entreprise"], field: "employeur"},
+  {words: ["poste", "fonction", "fonctions", "metier"], field: "poste", clause: "Fonctions"},
+  {words: ["concurrence"], clause: "Non-concurrence"},
+  {words: ["mobilite", "lieu", "deplacer", "muter", "mutation"], clause: "Mobilité"},
+  {words: ["confidentialite", "confidentiel", "divulguer"], clause: "Confidentialité"}
+];
+const FLAG_WORDS = ["signale", "signalee", "signalees", "toxique", "toxiques", "risque", "probleme", "problematique", "abusive", "abusif", "attention"];
+const SUGGESTIONS = ["Quelle est la durée de la période d'essai ?", "Quelles clauses sont signalées ?", "Quel est le salaire ?", "Quel est le préavis ?"];
+const LEGAL_NOTICE = "Réponse fondée sur ce contrat uniquement ; ce n'est pas un avis juridique.";
+
+const $ = (id) => document.getElementById(id);
+const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+let current = null;
+
+function el(tag, attrs = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) { if (k === "class") node.className = v; else node.setAttribute(k, v); }
+  for (const c of children) node.append(c);
+  return node;
+}
+
+function renderDocument() {
+  const doc = DOCS[current];
+  const fields = $("fields"); fields.replaceChildren();
+  for (const [id, label, value] of doc.fields) {
+    const box = el("div", {class: "field", id: "f-" + id}, el("dt", {}, label), el("dd", {}, value));
+    fields.append(box);
+  }
+  const clauses = $("clauses"); clauses.replaceChildren();
+  for (const c of doc.clauses) {
+    const title = el("h3", {}, c.id + " · " + c.title);
+    title.append(c.flag ? el("span", {class: "tag"}, c.flag[0] + " · " + c.flag[1] + " %") : el("span", {class: "tag ok"}, "non signalée"));
+    clauses.append(el("article", {class: "clause", id: "c-" + c.id}, title, el("p", {}, c.text)));
+  }
+}
+
+function highlight(kind, id) {
+  document.querySelectorAll(".hit").forEach((n) => n.classList.remove("hit"));
+  const target = $((kind === "clause" ? "c-" : "f-") + id);
+  if (!target) return;
+  target.classList.add("hit");
+  target.scrollIntoView({behavior: "smooth", block: "center"});
+}
+
+function answer(question) {
+  const doc = DOCS[current];
+  const tokens = norm(question).split(/[^a-z0-9]+/).filter(Boolean);
+  const topics = TOPICS.filter((t) => t.words.some((w) => tokens.includes(w)));
+  const asksFlags = tokens.some((t) => FLAG_WORDS.includes(t));
+  const cites = []; const lines = [];
+  for (const t of topics) {
+    const f = t.field && doc.fields.find((x) => x[0] === t.field);
+    const c = t.clause && doc.clauses.find((x) => norm(x.title) === norm(t.clause));
+    if (f) { lines.push(f[1] + " : " + f[2] + "."); cites.push(["field", f[0], f[1]]); }
+    if (c) { lines.push("Clause " + c.id + " : « " + c.text + " »"); cites.push(["clause", c.id, "Clause " + c.id]); }
+  }
+  if (asksFlags) {
+    const flagged = doc.clauses.filter((c) => c.flag);
+    if (!flagged.length) lines.push("Aucune clause de ce contrat n'est signalée par les détections.");
+    for (const c of flagged) { lines.push(c.id + " (" + c.title + ") : " + c.flag[0] + ", niveau " + c.flag[1] + " %."); cites.push(["clause", c.id, "Clause " + c.id]); }
+  }
+  if (!lines.length) return {answerable: false, text: "Je ne peux pas répondre de façon fiable : cette question ne porte pas sur un élément de ce contrat (clauses, champs extraits, détections).", cites: []};
+  return {answerable: true, text: lines.join("\n"), cites};
+}
+
+function addMessage(role, text, cites = [], refuse = false) {
+  const box = el("div", {class: "msg " + role + (refuse ? " refuse" : "")}, text);
+  if (role === "bot") {
+    if (cites.length) {
+      const wrap = el("div", {class: "cites"});
+      for (const [kind, id, label] of cites) {
+        const b = el("button", {class: "cite", type: "button"}, label);
+        b.addEventListener("click", () => highlight(kind, id));
+        wrap.append(b);
+      }
+      box.append(wrap);
+    }
+    box.append(el("small", {class: "legal"}, LEGAL_NOTICE));
+  }
+  $("log").append(box);
+  $("log").scrollTop = $("log").scrollHeight;
+}
+
+function ask(question) {
+  const q = question.trim(); if (!q) return;
+  addMessage("user", q);
+  const r = answer(q);
+  addMessage("bot", r.text, r.cites, !r.answerable);
+}
+
+function resetChat() {
+  $("log").replaceChildren();
+  document.querySelectorAll(".hit").forEach((n) => n.classList.remove("hit"));
+  addMessage("bot", "Bonjour. Je réponds aux questions sur le contrat ouvert à gauche, en citant les clauses et champs utilisés.");
+}
+
+function init() {
+  const select = $("doc");
+  for (const [id, d] of Object.entries(DOCS)) select.append(el("option", {value: id}, d.label));
+  const wanted = new URLSearchParams(location.search).get("document");
+  current = wanted && DOCS[wanted] ? wanted : Object.keys(DOCS)[0];
+  select.value = current;
+  select.addEventListener("change", () => { current = select.value; renderDocument(); resetChat(); });
+  for (const s of SUGGESTIONS) {
+    const b = el("button", {class: "chip", type: "button"}, s);
+    b.addEventListener("click", () => ask(s));
+    $("chips").append(b);
+  }
+  $("form").addEventListener("submit", (e) => { e.preventDefault(); ask($("q").value); $("q").value = ""; });
+  $("reset").addEventListener("click", resetChat);
+  renderDocument(); resetChat();
+}
+init();
+</script>
+</body>
+</html>

@@ -15,6 +15,7 @@ from etics.application.use_cases.ingest_document import IngestDocument
 from etics.application.use_cases.ingest_folder import IngestFolder
 from etics.application.use_cases.inspect_document import InspectDocument
 from etics.application.use_cases.preview_extraction import PreviewExtraction
+from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.infrastructure.config import Settings
 from etics.infrastructure.extraction.file_inventory import FileSystemInventory
 from etics.infrastructure.extraction.file_text_extractor import FileTextExtractor
@@ -31,12 +32,15 @@ from etics.infrastructure.persistence.database import create_db_engine
 from etics.infrastructure.persistence.ingestion_repository import PostgresIngestionRepository
 from etics.infrastructure.persistence.unconfigured import UnconfiguredIngestionRepository
 from etics.infrastructure.quality_config import load_quality_config
+from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
 from etics.infrastructure.system_clock import SystemClock
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PROMPTS_DIR = REPO_ROOT / "prompts"
 QUALITY_CONFIG = REPO_ROOT / "config" / "quality.yaml"
 TOKEN_LOG_NAME = "token_usage.jsonl"
+# Formats que `FileTextExtractor` sait lire.
+UPLOAD_EXTENSIONS = (".pdf", ".docx", ".txt")
 
 
 def load_settings() -> Settings:
@@ -120,4 +124,14 @@ def build_ingest_folder(settings: Settings) -> IngestFolder:
         ingest=ingest,
         planner=extractor,
         label_folders=LabelFolders.from_names(settings.label_folders),
+    )
+
+
+def build_store_uploaded_document(settings: Settings) -> StoreUploadedDocument:
+    """Les documents déposés sont rangés dans `<DATASET_DIR>/<NEW_DOCUMENTS_SUBDIR>`."""
+    directory = settings.dataset_dir / settings.new_documents_subdir
+    return StoreUploadedDocument(
+        store=FileSystemRawDocumentStore(directory),
+        allowed_extensions=UPLOAD_EXTENSIONS,
+        max_bytes=settings.upload_max_mb * 1024 * 1024,
     )

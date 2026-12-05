@@ -26,6 +26,8 @@ class Settings(BaseSettings):
     llm_cache_dir: Path = Path("data/llm_cache")
     ocr_enabled: bool = False
     dataset_dir: Path = Path("dataset")
+    new_documents_subdir: str = "new"
+    upload_max_mb: int = 20
     legal_pdf_dir: Path = Path("legal")
     label_folders: Annotated[list[str], NoDecode] = ["toxique", "non_toxique"]
     chat_max_history_turns: int = 6
