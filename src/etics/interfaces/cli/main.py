@@ -45,7 +45,9 @@ from etics.container import (
     build_load_warehouse,
     build_measure_extraction_accuracy,
     build_preview_extraction,
+    build_recompute_smic_ratios,
     build_sample_for_verification,
+    build_sample_legal_articles,
     build_search_legal_reference,
     build_train_classifier,
     load_settings,
@@ -69,6 +71,9 @@ extraction_app = typer.Typer(help="Vérification manuelle de l'extraction (calib
 app.add_typer(extraction_app, name="extraction")
 
 FileArgument = Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="PDF, DOCX ou TXT")]
+SheetOption = Annotated[
+    Path | None, typer.Option(help="Fichier CSV (défaut : DATA_DIR/verification)")
+]
 
 
 @app.callback()
@@ -213,6 +218,38 @@ def reference_search(
         number = hit.metadata.get("number", hit.item_id)
         extract = " ".join(hit.text.split())[:200]
         typer.echo(f"{hit.score:.3f}  {number}  {extract}")
+
+
+@reference_app.command("sample")
+def reference_sample(
+    n: Annotated[int, typer.Option(help="Articles à vérifier à la main")] = 20,
+    seed: Annotated[int | None, typer.Option(help="Graine (défaut : SPLIT_SEED)")] = None,
+    output: SheetOption = None,
+    force: Annotated[bool, typer.Option("--force", help="Écrase une feuille existante")] = False,
+) -> None:
+    """Écrit la feuille de vérification manuelle d'un échantillon d'articles chargés."""
+    settings = load_settings()
+    path = output or settings.data_dir / "verification" / "echantillon_articles.csv"
+    try:
+        count = build_sample_legal_articles(settings).execute(
+            path, n=n, seed=settings.split_seed if seed is None else seed, overwrite=force
+        )
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(f"{count} article(s) tiré(s) → {path}")
+    typer.echo("Compléter `true_value` avec le texte tel qu'il figure dans le PDF source.")
+
+
+@reference_app.command("accuracy")
+def reference_accuracy(
+    sheet: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="CSV complété")],
+) -> None:
+    """Conformité du texte extrait sur les lignes vérifiées (même mesure que M12)."""
+    try:
+        lines = build_measure_extraction_accuracy().execute(sheet)
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(_format_accuracy(lines))
 
 
 def _format_legal_report(report: LegalLoadReport) -> str:
@@ -443,6 +480,20 @@ def _format_warehouse(report: WarehouseReport) -> str:
     return "\n".join(["Entrepôt rechargé :", *lines])
 
 
+@app.command("recompute-ratios")
+def recompute_ratios() -> None:
+    """Recalcule `ratio_smic` pour chaque contrat selon la valeur SMIC en vigueur à sa date."""
+    settings = load_settings()
+    try:
+        report = build_recompute_smic_ratios(settings).execute()
+    except EticsError as error:
+        raise _fail(error) from error
+    typer.echo(
+        f"{report.updated} ratio(s) calculé(s), {report.skipped} contrat(s) sans valeur "
+        "sourcée pour leur date (ratio_smic laissé vide)."
+    )
+
+
 @app.command()
 def evaluate(
     split: Annotated[Split, typer.Option(help="Jeu à mesurer (le seuil vient de `dev`)")],
@@ -511,11 +562,6 @@ def _format_clause_stats(report: EvaluationReport) -> list[str]:
         f"  {method} | dossier {label} | {kind} : {flagged}/{total} signalée(s)"
         for (method, label, kind), (total, flagged) in sorted(totals.items())
     ]
-
-
-SheetOption = Annotated[
-    Path | None, typer.Option(help="Fichier CSV (défaut : DATA_DIR/verification)")
-]
 
 
 @extraction_app.command("sample")

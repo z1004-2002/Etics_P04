@@ -5,6 +5,7 @@ import math
 import re
 from collections.abc import Mapping, Sequence
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +40,7 @@ from etics.application.read_models import (
     DocumentSummary,
     MethodVerdictRow,
 )
-from etics.domain.entities import LegalReference, ToxicityAssessment
+from etics.domain.entities import Contract, LegalReference, ToxicityAssessment
 from etics.domain.services.splitting import SplitItem
 from etics.domain.value_objects import AssessmentSource, Split
 
@@ -248,8 +249,10 @@ class InMemoryVectorStore:
 class InMemoryLegalReferenceRepository:
     """Références indexées par (nom, début de validité), comme la contrainte SQL."""
 
-    def __init__(self) -> None:
-        self.references: dict[tuple[str, object], LegalReference] = {}
+    def __init__(self, seed: Sequence[LegalReference] = ()) -> None:
+        self.references: dict[tuple[str, object], LegalReference] = {
+            (r.name, r.valid_from): r for r in seed
+        }
 
     def upsert(self, references: Sequence[LegalReference]) -> int:
         inserted = 0
@@ -259,6 +262,26 @@ class InMemoryLegalReferenceRepository:
                 self.references[key] = reference
                 inserted += 1
         return inserted
+
+    def list_values(self) -> list[LegalReference]:
+        return [r for r in self.references.values() if r.kind == "valeur"]
+
+    def list_articles(self) -> list[LegalReference]:
+        return [r for r in self.references.values() if r.kind == "article"]
+
+
+class InMemoryContractRepository:
+    """Contrats en mémoire ; `update_smic_ratio` garde la trace des écritures."""
+
+    def __init__(self, contracts: Sequence[Contract] = ()) -> None:
+        self._contracts = {c.document_id: c for c in contracts if c.document_id is not None}
+        self.updates: dict[int, Decimal | None] = {}
+
+    def list_with_hourly_rate(self) -> list[Contract]:
+        return [c for c in self._contracts.values() if c.hourly_gross_rate is not None]
+
+    def update_smic_ratio(self, document_id: int, ratio: Decimal | None) -> None:
+        self.updates[document_id] = ratio
 
 
 class InMemorySplitRepository:

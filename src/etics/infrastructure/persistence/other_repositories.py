@@ -26,6 +26,9 @@ _INSERT_REFERENCE = text(
     ON CONFLICT (type, nom, date_debut) DO NOTHING
     """
 )
+_LIST_REFERENCES = text(
+    "SELECT * FROM reference_juridique WHERE type = :type ORDER BY nom, date_debut"
+)
 _INSERT_CHECK = text(
     """
     INSERT INTO controle_qualite (entite, entite_id, dimension, regle, severite, message, date)
@@ -64,6 +67,17 @@ class PostgresLegalReferenceRepository:
                 result = connection.execute(_INSERT_REFERENCE, mapping.reference_params(reference))
                 inserted += result.rowcount
         return inserted
+
+    def list_values(self) -> list[LegalReference]:
+        return self._list("valeur")
+
+    def list_articles(self) -> list[LegalReference]:
+        return self._list("article")
+
+    def _list(self, kind: str) -> list[LegalReference]:
+        with self._engine.connect() as connection:
+            rows = connection.execute(_LIST_REFERENCES, {"type": kind}).mappings().all()
+        return [mapping.reference_from_row(dict(row)) for row in rows]
 
 
 class PostgresQualityCheckRepository:

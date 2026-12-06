@@ -69,6 +69,9 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics extraction accuracy <csv>` | exactitude par champ sur les lignes vérifiées | M12 |
 | `etics reference load [--folder] [--version-date]` | analyse les PDF du Code du travail (`legal/`), enregistre et indexe les articles | M7 |
 | `etics reference search "<texte>" [--limit]` | recherche sémantique dans les articles indexés | M7 |
+| `etics reference sample [--n 20] [--seed] [--output] [--force]` | écrit la feuille de vérification manuelle d'un échantillon d'articles chargés | M14 |
+| `etics reference accuracy <csv>` | conformité du texte extrait sur les lignes vérifiées (même mesure que M12) | M14 |
+| `etics recompute-ratios` | recalcule `ratio_smic` selon la valeur SMIC sourcée en vigueur à la date du contrat | M14 |
 | `etics dataset split [--seed]` | découpage 80/10/10 par document, stratifié par dossier, groupé par quasi-doublons (refusé si un groupe fuit) | M8, M13 |
 | `etics dataset report` | documents par classe, origine, type de contrat ; alerte bloquante si un groupe est dans les deux dossiers | M13 |
 | `etics dataset dedupe` | détecte les quasi-doublons, écrit `group_id` ; code retour 1 si un groupe fuit entre dossiers | M13 |
@@ -100,6 +103,7 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M11 | documentation (README, `docs/api.md`, ADR) | fait |
 | M12 | calibrage de l'extraction : rapport qualité agrégé, feuille de vérification manuelle, exactitude par champ | fait (prompt v2 après première mesure) |
 | M13 | étiquettes, quasi-doublons, découpage groupé, contrôle de raccourcis, relecture facultative | fait |
+| M14 | référentiel juridique complet, valeurs de référence sourcées, `etics recompute-ratios` | fait |
 
 ## Extraction et anonymisation (M4)
 
@@ -124,7 +128,20 @@ etics reference load --version-date 2024-01-01   # la date n'est utilisée que s
 etics reference search "période d'essai"
 ```
 
-Le parseur repère chaque article par son numéro (`L1221-1`, `R1234-2`, `D3141-3`), garde le texte tel qu'écrit dans le PDF, lit la hiérarchie et la date de version quand elles sont lisibles. Le rapport signale les pages sans article, les articles vides et les doublons. Relancer ne crée aucun doublon (clé : numéro + version). La recherche utilise `intfloat/multilingual-e5-base` (téléchargé une fois, environ 1 Go) et ChromaDB (`CHROMA_PATH`). Les valeurs de référence (SMIC…) se saisissent dans `sql/seed_reference_values.sql`, qui ne contient volontairement aucune valeur.
+Le parseur repère chaque article par son numéro (`L1221-1`, `R1234-2`, `D3141-3`), garde le texte tel qu'écrit dans le PDF, lit la hiérarchie et la date de version quand elles sont lisibles. Le rapport signale les pages sans article, les articles vides et les doublons. Relancer ne crée aucun doublon (clé : numéro + version). La recherche utilise `intfloat/multilingual-e5-base` (téléchargé une fois, environ 1 Go) et ChromaDB (`CHROMA_PATH`).
+
+## Valeurs de référence sourcées et ratio SMIC (M14)
+
+`sql/seed_reference_values.sql` contient les valeurs de référence (SMIC horaire brut, durée maximale de la période d'essai par catégorie), chacune avec sa période de validité (`date_debut`/`date_fin`) et son URL officielle (`source_url`) : `psql "$DATABASE_URL" -f sql/seed_reference_values.sql`. Aucune valeur n'y figure sans source ; la durée de non-concurrence en est volontairement absente (pas de seuil légal national, dépend de la convention collective et du cas d'espèce).
+
+```bash
+etics recompute-ratios   # ratio_smic = taux horaire / valeur SMIC en vigueur à date_debut du contrat
+```
+
+- La sélection de la valeur applicable à une date (`domain/services/reference_value_selection.py`) est pure et testée unitairement.
+- Sans valeur couvrant la date du contrat (ex. contrat postérieur à la dernière période connue), `ratio_smic` est laissé à `NULL` : jamais une valeur devinée.
+- `etics reference sample [--n 20] [--seed] [--output] [--force]` tire un échantillon d'articles chargés et écrit une feuille à vérifier à la main (même format que M12, colonne `true_value` à compléter avec le texte tel qu'il figure dans le PDF) ; `etics reference accuracy <csv>` en mesure la conformité.
+- `config/detection.yaml` (`trial_period.max_days`, M8) n'est pas rempli automatiquement depuis cette table : l'équipe choisit, parmi les valeurs sourcées, celle qui correspond à la catégorie visée.
 
 ## Détection (M8)
 

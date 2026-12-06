@@ -15,6 +15,7 @@ from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
 from etics.application.llm_detector import LlmRagFewshotDetector
 from etics.application.ports.api_queries import ApiQueries, HealthProbe
+from etics.application.ports.contract_repository import ContractRepository
 from etics.application.ports.dataset_repository import DatasetRepository
 from etics.application.ports.detection_repository import DetectionRepository, SplitRepository
 from etics.application.ports.evaluation_repository import EvaluationRepository, WarehouseLoader
@@ -46,8 +47,10 @@ from etics.application.use_cases.load_legal_reference import LoadLegalReference
 from etics.application.use_cases.load_warehouse import LoadWarehouse
 from etics.application.use_cases.preview_extraction import PreviewExtraction
 from etics.application.use_cases.query_documents import QueryDocuments
+from etics.application.use_cases.recompute_smic_ratios import RecomputeSmicRatios
 from etics.application.use_cases.review_clause import ReviewClause
 from etics.application.use_cases.review_sample import ExportReviewSample, ImportReview
+from etics.application.use_cases.sample_legal_articles import SampleLegalArticlesForVerification
 from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.application.use_cases.train_document_classifier import TrainDocumentClassifier
@@ -80,6 +83,7 @@ from etics.infrastructure.persistence.api_queries import (
     UnconfiguredApiQueries,
     UnconfiguredHealthProbe,
 )
+from etics.infrastructure.persistence.contract_repository import PostgresContractRepository
 from etics.infrastructure.persistence.database import create_db_engine
 from etics.infrastructure.persistence.dataset_repository import (
     PostgresDatasetRepository,
@@ -103,6 +107,7 @@ from etics.infrastructure.persistence.other_repositories import (
     PostgresToxicityRepository,
 )
 from etics.infrastructure.persistence.unconfigured import (
+    UnconfiguredContractRepository,
     UnconfiguredDatasetRepository,
     UnconfiguredDetectionRepository,
     UnconfiguredEvaluationRepository,
@@ -239,10 +244,15 @@ def build_browse_documents(settings: Settings) -> BrowseDocuments:
     return BrowseDocuments(queries=PostgresDocumentQueries(create_db_engine(settings.database_url)))
 
 
+def _build_legal_reference_repository(settings: Settings) -> LegalReferenceRepository:
+    engine = _engine_or_none(settings)
+    if engine:
+        return PostgresLegalReferenceRepository(engine)
+    return UnconfiguredLegalReferenceRepository()
+
+
 def build_load_legal_reference(settings: Settings) -> LoadLegalReference:
-    repository: LegalReferenceRepository = UnconfiguredLegalReferenceRepository()
-    if settings.database_url:
-        repository = PostgresLegalReferenceRepository(create_db_engine(settings.database_url))
+    repository = _build_legal_reference_repository(settings)
     return LoadLegalReference(
         inventory=FileSystemInventory(),
         text_extractor=_build_text_extractor(settings),
@@ -306,6 +316,25 @@ def build_sample_for_verification(settings: Settings) -> SampleForVerification:
 
 def build_measure_extraction_accuracy() -> MeasureExtractionAccuracy:
     return MeasureExtractionAccuracy(sheet=CsvVerificationSheet())
+
+
+def build_sample_legal_articles(settings: Settings) -> SampleLegalArticlesForVerification:
+    return SampleLegalArticlesForVerification(
+        repository=_build_legal_reference_repository(settings), sheet=CsvVerificationSheet()
+    )
+
+
+def _build_contract_repository(settings: Settings) -> ContractRepository:
+    engine = _engine_or_none(settings)
+    return PostgresContractRepository(engine) if engine else UnconfiguredContractRepository()
+
+
+def build_recompute_smic_ratios(settings: Settings) -> RecomputeSmicRatios:
+    return RecomputeSmicRatios(
+        contracts=_build_contract_repository(settings),
+        references=_build_legal_reference_repository(settings),
+        name=settings.smic_reference_name,
+    )
 
 
 def _build_dataset_repository(settings: Settings) -> DatasetRepository:

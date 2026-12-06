@@ -47,4 +47,4 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - `make api` (port 8001) · `make openapi` (`docs/openapi.json`) · `make ui` (aperçu visuel, port 8080).
 
 ## État
-- Phase 1 validée (M0–M11). M12 réalisé (prompt `extraction_v2` à écrire après la première mesure d'exactitude par l'équipe). M13 réalisé : `etics dataset report|dedupe|shortcuts`, `etics review export|import`, split refusé si un groupe fuit. Prochain module : M14.
+- Phase 1 validée (M0–M11). M12 réalisé (prompt `extraction_v2` à écrire après la première mesure d'exactitude par l'équipe). M13 réalisé : `etics dataset report|dedupe|shortcuts`, `etics review export|import`, split refusé si un groupe fuit. M14 réalisé : valeurs de référence sourcées (`sql/seed_reference_values.sql`), `etics recompute-ratios` (sélection par date testée unitairement, jamais de valeur devinée), `etics reference sample|accuracy`. Prochain module : M15.

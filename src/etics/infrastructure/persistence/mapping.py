@@ -145,6 +145,20 @@ def reference_params(reference: LegalReference) -> dict[str, Any]:
     }
 
 
+def reference_from_row(row: Mapping[str, Any]) -> LegalReference:
+    return LegalReference(
+        kind=row["type"],
+        name=row["nom"],
+        source_url=row["source_url"],
+        text=row["texte"],
+        value=row["valeur"],
+        unit=row["unite"],
+        valid_from=row["date_debut"],
+        valid_to=row["date_fin"],
+        ref_id=row["ref_id"],
+    )
+
+
 def check_params(check: QualityCheck) -> dict[str, Any]:
     return {
         "entite": check.entity,

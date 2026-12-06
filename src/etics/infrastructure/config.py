@@ -55,6 +55,7 @@ class Settings(BaseSettings):
     dwh_schema: str = "dwh"
     cors_origins: Annotated[list[str], NoDecode] = []
     embedding_model: str = "intfloat/multilingual-e5-base"
+    smic_reference_name: str = "smic_horaire_brut"
     data_dir: Path = Path("data")
     log_level: str = "INFO"
 

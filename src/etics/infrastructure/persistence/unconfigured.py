@@ -1,6 +1,7 @@
 """Dépôt de substitution quand `DATABASE_URL` est absent : toute utilisation échoue clairement."""
 
 from collections.abc import Mapping, Sequence
+from decimal import Decimal
 
 from etics.application.dataset import DatasetDocument, DocumentText
 from etics.application.dto import DetectionDocument, IngestedDocument, TrainingSample
@@ -12,7 +13,7 @@ from etics.application.evaluation import (
     WarehouseReport,
 )
 from etics.application.review_sample import FlaggedClause
-from etics.domain.entities import LegalReference, ToxicityAssessment
+from etics.domain.entities import Contract, LegalReference, ToxicityAssessment
 from etics.domain.services.splitting import SplitItem
 from etics.domain.value_objects import Split
 
@@ -29,6 +30,20 @@ class UnconfiguredIngestionRepository:
 
 class UnconfiguredLegalReferenceRepository:
     def upsert(self, references: Sequence[LegalReference]) -> int:
+        raise ConfigurationError(MESSAGE)
+
+    def list_values(self) -> list[LegalReference]:
+        raise ConfigurationError(MESSAGE)
+
+    def list_articles(self) -> list[LegalReference]:
+        raise ConfigurationError(MESSAGE)
+
+
+class UnconfiguredContractRepository:
+    def list_with_hourly_rate(self) -> list[Contract]:
+        raise ConfigurationError(MESSAGE)
+
+    def update_smic_ratio(self, document_id: int, ratio: Decimal | None) -> None:
         raise ConfigurationError(MESSAGE)
 
 
