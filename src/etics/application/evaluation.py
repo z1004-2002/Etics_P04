@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from etics.domain.services.metrics import ConfusionMatrix
+from etics.domain.services.metrics import ConfidenceInterval, ConfusionMatrix
 from etics.domain.value_objects import LabelDataset, Split
 
 UNKNOWN = "inconnu"
@@ -56,21 +56,36 @@ class ClauseFlagStat:
 class GroupMetrics:
     name: str
     confusion: ConfusionMatrix
+    roc_auc: float | None = None
 
 
 @dataclass(frozen=True)
 class MethodEvaluation:
-    """Métriques d'une méthode ; sans seuil sur `dev`, seules les AUC sont calculées."""
+    """Métriques d'une méthode ; sans seuil sur `dev`, seules les AUC sont calculées.
+
+    Les intervalles de confiance viennent d'un rééchantillonnage de documents (corpus petit).
+    `false_negatives` = documents `toxique` sans aucune clause signalée (score nul) ;
+    `flagged_in_non_toxic` = documents `non_toxique` avec au moins une clause signalée :
+    les deux sont des listes à relire à la main, pas une mesure de justesse supplémentaire.
+    """
 
     method: MethodKey
     nb_scored: int
     nb_in_split: int
+    nb_calls: int
     threshold: int | None
     confusion: ConfusionMatrix | None
     roc_auc: float | None
     pr_auc: float | None
     by_origin: tuple[GroupMetrics, ...] = ()
     by_contract_type: tuple[GroupMetrics, ...] = ()
+    precision_ci: ConfidenceInterval | None = None
+    recall_ci: ConfidenceInterval | None = None
+    f1_ci: ConfidenceInterval | None = None
+    roc_auc_ci: ConfidenceInterval | None = None
+    pr_auc_ci: ConfidenceInterval | None = None
+    false_negatives: tuple[int, ...] = ()
+    flagged_in_non_toxic: tuple[int, ...] = ()
 
 
 @dataclass(frozen=True)

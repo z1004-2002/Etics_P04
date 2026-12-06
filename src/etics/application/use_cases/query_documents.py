@@ -4,8 +4,10 @@ from etics.application.errors import NotFoundError
 from etics.application.ports.api_queries import ApiQueries
 from etics.application.read_models import (
     ClauseWithAssessments,
+    DisagreementRow,
     DocumentDetail,
     DocumentFilter,
+    DocumentStats,
     DocumentSummary,
     MethodVerdict,
 )
@@ -14,9 +16,25 @@ from etics.domain.value_objects import ToxicityLevel
 
 
 class QueryDocuments:
-    def __init__(self, *, queries: ApiQueries, policy: DocumentVerdictPolicy) -> None:
+    def __init__(
+        self, *, queries: ApiQueries, policy: DocumentVerdictPolicy, disagreement_min_gap: int = 20
+    ) -> None:
         self._queries = queries
         self._policy = policy
+        self._disagreement_min_gap = disagreement_min_gap
+
+    def document_stats(self) -> DocumentStats:
+        return self._queries.document_stats()
+
+    def list_disagreements(
+        self, *, unverified_only: bool, limit: int, offset: int
+    ) -> tuple[list[DisagreementRow], int]:
+        return self._queries.list_disagreements(
+            unverified_only=unverified_only,
+            min_gap=self._disagreement_min_gap,
+            limit=limit,
+            offset=offset,
+        )
 
     def list_documents(
         self, filters: DocumentFilter, *, limit: int, offset: int

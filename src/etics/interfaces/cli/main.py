@@ -9,7 +9,7 @@ from typing import Annotated, Any
 
 import typer
 
-from etics.application.dataset import DatasetReport, DedupeReport, ShortcutReport
+from etics.application.dataset import DatasetReport, DedupeReport, ShortcutReport, ShortcutScore
 from etics.application.dto import (
     ContractExtraction,
     DetectionReport,
@@ -26,9 +26,16 @@ from etics.application.evaluation import (
     MethodEvaluation,
     WarehouseReport,
 )
+from etics.application.evaluation_export import (
+    baseline_row,
+    false_negative_rows,
+    flagged_in_non_toxic_rows,
+    method_rows,
+)
 from etics.application.extraction_verification import FieldAccuracy
 from etics.application.legal import LegalLoadReport
 from etics.application.quality_summary import QualitySummary, summarize_quality
+from etics.application.token_usage import TokenTotals
 from etics.container import (
     DetectionMethod,
     build_analyze_dataset,
@@ -36,6 +43,7 @@ from etics.container import (
     build_check_shortcuts,
     build_detect_toxicity,
     build_evaluate_methods,
+    build_evaluation_export,
     build_export_review,
     build_group_near_duplicates,
     build_import_review,
@@ -49,10 +57,12 @@ from etics.container import (
     build_sample_for_verification,
     build_sample_legal_articles,
     build_search_legal_reference,
+    build_token_usage_summary,
     build_train_classifier,
     load_settings,
 )
 from etics.domain.errors import EticsError
+from etics.domain.services.metrics import ConfidenceInterval
 from etics.domain.value_objects import LabelDataset, Split
 from etics.logging_config import configure_logging
 
@@ -500,33 +510,64 @@ def evaluate(
     confirm_test: Annotated[
         bool, typer.Option("--confirm-test", help="Autorise la mesure unique sur `test`")
     ] = False,
+    export: Annotated[
+        bool, typer.Option(help="Écrit les CSV et la figure de comparaison (DATA_DIR/evaluation)")
+    ] = True,
 ) -> None:
     """Évalue chaque méthode au niveau document (seuil choisi sur `dev`, jamais sur `test`)."""
+    settings = load_settings()
     try:
-        report = build_evaluate_methods(load_settings()).execute(split, confirm_test=confirm_test)
+        report = build_evaluate_methods(settings).execute(split, confirm_test=confirm_test)
+        baseline = build_check_shortcuts(settings).execute().score
     except EticsError as error:
         raise _fail(error) from error
-    typer.echo(_format_evaluation(report))
+    tokens = build_token_usage_summary(settings)
+    typer.echo(_format_evaluation(report, baseline, tokens))
+    if export:
+        paths = build_evaluation_export().write(
+            split,
+            [*method_rows(report), *filter(None, [baseline_row(baseline)])],
+            false_negative_rows(report),
+            flagged_in_non_toxic_rows(report),
+            settings.data_dir / "evaluation",
+        )
+        typer.echo("\nExporté : " + ", ".join(str(p) for p in paths))
 
 
 def _fmt(value: float | None) -> str:
     return "n/d" if value is None else f"{value:.2f}"
 
 
-def _format_evaluation(report: EvaluationReport) -> str:
+def _format_evaluation(
+    report: EvaluationReport, baseline: ShortcutScore, tokens: Mapping[str, TokenTotals]
+) -> str:
     lines = [f"Split {report.split.value} — niveau document (étiquette = dossier)"]
     if not report.methods:
         lines.append("Aucune méthode évaluée : lancer `etics detect` sur ce split.")
     for item in report.methods:
         lines += _format_method(item, report.min_precision)
+    lines.append(f"\nTémoin trivial (M13) : exactitude={_fmt(baseline.accuracy)}")
     if report.clause_stats:
-        lines.append("Statistiques descriptives (taux de clauses signalées, pas une justesse) :")
+        lines.append("\nStatistiques descriptives (taux de clauses signalées, pas une justesse) :")
         lines += _format_clause_stats(report)
+    if tokens:
+        lines.append("\nJetons consommés depuis le dernier vidage du journal, par modèle :")
+        lines += [
+            f"  {model} : {t.calls} appel(s), {t.prompt_tokens + t.completion_tokens} jeton(s)"
+            for model, t in sorted(tokens.items())
+        ]
     return "\n".join(lines)
 
 
+def _format_ci(ci: ConfidenceInterval | None) -> str:
+    return "" if ci is None else f" IC95=[{ci.lower:.2f}; {ci.upper:.2f}]"
+
+
 def _format_method(item: MethodEvaluation, min_precision: float) -> list[str]:
-    lines = [f"\n{item.method} — documents évalués {item.nb_scored}/{item.nb_in_split}"]
+    lines = [
+        f"\n{item.method} — documents évalués {item.nb_scored}/{item.nb_in_split}"
+        f" — appels LLM={item.nb_calls}"
+    ]
     if item.confusion is None:
         lines.append(f"  aucun seuil sur dev avec précision ≥ {min_precision:.2f} : pas de verdict")
     else:
@@ -536,13 +577,21 @@ def _format_method(item: MethodEvaluation, min_precision: float) -> list[str]:
             f"TP={matrix.tp} FP={matrix.fp} FN={matrix.fn} TN={matrix.tn}"
         )
         lines.append(
-            f"  précision={_fmt(matrix.precision)} rappel={_fmt(matrix.recall)} "
-            f"F1={_fmt(matrix.f1)} exactitude={_fmt(matrix.accuracy)}"
+            f"  précision={_fmt(matrix.precision)}{_format_ci(item.precision_ci)} "
+            f"rappel={_fmt(matrix.recall)}{_format_ci(item.recall_ci)} "
+            f"F1={_fmt(matrix.f1)}{_format_ci(item.f1_ci)} exactitude={_fmt(matrix.accuracy)}"
         )
-    lines.append(f"  ROC-AUC={_fmt(item.roc_auc)} PR-AUC={_fmt(item.pr_auc)}")
+    lines.append(
+        f"  ROC-AUC={_fmt(item.roc_auc)}{_format_ci(item.roc_auc_ci)} "
+        f"PR-AUC={_fmt(item.pr_auc)}{_format_ci(item.pr_auc_ci)}"
+    )
     for title, groups in (("origine", item.by_origin), ("type de contrat", item.by_contract_type)):
         if groups:
             lines.append(f"  par {title} : " + "; ".join(_format_group(g) for g in groups))
+    if item.false_negatives:
+        lines.append(f"  faux négatifs (toxique, rien signalé) : {list(item.false_negatives)}")
+    if item.flagged_in_non_toxic:
+        lines.append(f"  signalé dans non_toxique (à relire) : {list(item.flagged_in_non_toxic)}")
     return lines
 
 

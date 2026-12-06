@@ -104,6 +104,7 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M12 | calibrage de l'extraction : rapport qualité agrégé, feuille de vérification manuelle, exactitude par champ | fait (prompt v2 après première mesure) |
 | M13 | étiquettes, quasi-doublons, découpage groupé, contrôle de raccourcis, relecture facultative | fait |
 | M14 | référentiel juridique complet, valeurs de référence sourcées, `etics recompute-ratios` | fait |
+| M16 | API étendue (filtres, tri, désaccords, stats, export CSV) d'après l'export du front (`frontend/design/`) | fait (API) ; intégration front = M18 |
 
 ## Extraction et anonymisation (M4)
 
@@ -168,18 +169,21 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 - Les taux de clauses signalées par type de clause sont **descriptifs** : aucune justesse au niveau clause n'est calculée.
 - Dans l'entrepôt, `is_toxique_pred` signifie « au moins une clause non saine » (sans seuil) ; les métriques avec seuil viennent de `etics evaluate`.
 
-## API HTTP (M10)
+## API HTTP (M10, étendue en M16)
 
 `make api` lance l'API sur http://localhost:8001 ; Swagger sur `/docs`, contrat dans `docs/openapi.json` (`make openapi`). Elle est distincte de l'aperçu visuel (`make ui`, port 8080).
 
 | Route | Rôle |
 |---|---|
-| `GET /api/v1/documents?split=&type=&origine=&source=&limit=&offset=` | liste paginée (niveau max et verdict prédit) |
+| `GET /api/v1/documents?split=&type=&origine=&source=&verdict=&level_min=&level_max=&disagreement_only=&search=&sort=&order=&limit=&offset=` | liste paginée (niveau max, verdict prédit, clauses toxiques) + `stats` globales (M16) |
+| `GET /api/v1/documents/export.csv` | export CSV, mêmes filtres que ci-dessus (M16) |
 | `GET /api/v1/documents/{id}` | document et champs du contrat (citations dans `contract.details.citations`) |
 | `GET /api/v1/documents/{id}/clauses?source=` | clauses et résultats de la source choisie |
 | `GET /api/v1/documents/{id}/verdict` | verdict par méthode |
 | `POST /api/v1/clauses/{id}/review` | correction humaine facultative (`annotation`, `is_gold`), jamais d'écrasement |
-| `GET /api/v1/metrics?split=` | métriques au niveau document (`confirm_test=true` pour `test`) |
+| `GET /api/v1/disagreements?unverified_only=&limit=&offset=` | clauses où les méthodes divergent, non vérifiées d'abord puis par écart décroissant (M16) |
+| `GET /api/v1/disagreements/export.csv` | export CSV des désaccords (M16) |
+| `GET /api/v1/metrics?split=` | métriques au niveau document avec IC95 %, coût par méthode et listes à relire (`confirm_test=true` pour `test`) |
 | `POST /api/v1/documents?filename=&mode=reel\|simulation&analyze=true` | import (corps brut du fichier) puis ingestion |
 | `GET /api/v1/health` | base et limites LLM configurées |
 

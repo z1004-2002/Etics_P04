@@ -1,12 +1,13 @@
 import pytest
 
 from etics.application.errors import EvaluationRefusedError
-from etics.application.evaluation import MethodKey, ScoredDocument, SplitMembership
+from etics.application.evaluation import ClauseFlagStat, MethodKey, ScoredDocument, SplitMembership
 from etics.application.use_cases.evaluate_methods import EvaluateMethods
 from etics.domain.value_objects import LabelDataset, Split
 from tests.fakes.fakes import InMemoryEvaluationRepository
 
 RULES = MethodKey("regles", "", "")
+LLM = MethodKey("llm_zero", "modele-test", "v1")
 TOXIC, HEALTHY = LabelDataset.TOXIC, LabelDataset.NON_TOXIC
 
 
@@ -138,3 +139,60 @@ def test_results_are_broken_down_by_origin_with_unknown_as_a_group() -> None:
 
     assert [g.name for g in evaluation.by_origin] == ["genere", "inconnu"]
     assert [g.name for g in evaluation.by_contract_type] == ["CDI"]
+
+
+def test_confidence_intervals_are_bounded_and_reproducible() -> None:
+    repository = InMemoryEvaluationRepository(balanced_memberships(), {Split.DEV: DEV})
+
+    evaluation = use_case(repository).execute(Split.DEV).methods[0]
+
+    assert evaluation.roc_auc_ci is not None
+    assert evaluation.roc_auc is not None
+    assert evaluation.roc_auc_ci.lower <= evaluation.roc_auc <= evaluation.roc_auc_ci.upper
+    assert evaluation.precision_ci is not None
+    second_run = use_case(repository).execute(Split.DEV).methods[0]
+    assert evaluation.precision_ci == second_run.precision_ci
+
+
+def test_no_confidence_interval_for_precision_without_a_threshold() -> None:
+    bad_dev = [scored(11, TOXIC, 10), scored(12, HEALTHY, 90)]
+    repository = InMemoryEvaluationRepository(balanced_memberships(), {Split.DEV: bad_dev})
+
+    evaluation = use_case(repository).execute(Split.DEV).methods[0]
+
+    assert evaluation.precision_ci is None
+    assert evaluation.roc_auc_ci is not None  # sans seuil, AUC toujours calculable
+
+
+def test_false_negatives_are_toxic_documents_with_no_flagged_clause() -> None:
+    dev = [*DEV, scored(15, TOXIC, 0)]
+    repository = InMemoryEvaluationRepository(balanced_memberships(), {Split.DEV: dev})
+
+    evaluation = use_case(repository).execute(Split.DEV).methods[0]
+
+    assert evaluation.false_negatives == (15,)
+
+
+def test_flagged_in_non_toxic_are_healthy_documents_with_a_flagged_clause() -> None:
+    dev = [scored(11, TOXIC, 90), scored(12, TOXIC, 60), scored(13, HEALTHY, 40)]
+    repository = InMemoryEvaluationRepository(balanced_memberships(), {Split.DEV: dev})
+
+    evaluation = use_case(repository).execute(Split.DEV).methods[0]
+
+    assert evaluation.flagged_in_non_toxic == (13,)
+
+
+def test_llm_calls_are_counted_from_evaluated_clauses_but_not_for_rule_based_methods() -> None:
+    llm_dev = [ScoredDocument(11, TOXIC, LLM, 90), ScoredDocument(12, HEALTHY, LLM, 10)]
+    stats = [
+        ClauseFlagStat(LLM, TOXIC, "non_concurrence", 3, 1),
+        ClauseFlagStat(LLM, HEALTHY, "non_concurrence", 2, 0),
+        ClauseFlagStat(RULES, TOXIC, "non_concurrence", 3, 1),
+    ]
+    repository = InMemoryEvaluationRepository(
+        balanced_memberships(), {Split.DEV: DEV, Split.TEST: llm_dev}, stats
+    )
+
+    by_method = {m.method: m for m in use_case(repository).execute(Split.DEV).methods}
+
+    assert by_method[RULES].nb_calls == 0

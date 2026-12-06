@@ -27,6 +27,7 @@ from etics.application.ports.repositories import (
 )
 from etics.application.ports.review_sheet import ReviewQueries
 from etics.application.ports.toxicity_detector import DocumentDetector
+from etics.application.token_usage import TokenTotals
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
 from etics.application.use_cases.assign_splits import AssignSplits
 from etics.application.use_cases.browse_documents import BrowseDocuments
@@ -62,6 +63,7 @@ from etics.domain.services.document_verdict import MaxLevelPolicy
 from etics.domain.services.splitting import SplitRatios
 from etics.infrastructure.config import Settings
 from etics.infrastructure.detection_config import load_rules_detector
+from etics.infrastructure.evaluation_export import CsvEvaluationExport
 from etics.infrastructure.extraction.file_inventory import FileSystemInventory
 from etics.infrastructure.extraction.file_text_extractor import FileTextExtractor
 from etics.infrastructure.extraction.ocr import TesseractOcr
@@ -74,7 +76,7 @@ from etics.infrastructure.llm.groq_client import GroqLLMClient
 from etics.infrastructure.llm.prompt_provider import FilePromptProvider
 from etics.infrastructure.llm.rate_limiter import TokenRateLimiter
 from etics.infrastructure.llm.stub_client import StubLLMClient
-from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog
+from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog, summarize_token_log
 from etics.infrastructure.ml.embeddings_classifier import EmbeddingsDocumentClassifier
 from etics.infrastructure.ml.shortcut_baseline import SklearnShortcutBaseline
 from etics.infrastructure.persistence.api_queries import (
@@ -167,7 +169,9 @@ def build_llm_client(settings: Settings, model_id: str) -> LLMClient:
         sdk_factory=lambda: _groq_sdk_factory(settings.groq_api_key),
         model_id=model_id,
         cache=DiskLlmCache(settings.llm_cache_dir),
-        limiter=TokenRateLimiter(settings.groq_tokens_per_minute),
+        limiter=TokenRateLimiter(
+            settings.groq_tokens_per_minute, min_interval=settings.groq_min_interval_seconds
+        ),
         tracker=LLMUsageTracker(settings.llm_max_calls_per_run, settings.llm_token_budget),
         token_log=TokenLog(settings.llm_cache_dir / TOKEN_LOG_NAME),
         structured_mode=settings.groq_structured_mode,
@@ -452,7 +456,17 @@ def build_evaluate_methods(settings: Settings) -> EvaluateMethods:
     return EvaluateMethods(
         repository=_build_evaluation_repository(settings),
         min_precision=settings.evaluation_min_precision,
+        bootstrap_resamples=settings.evaluation_bootstrap_resamples,
+        bootstrap_seed=settings.split_seed,
     )
+
+
+def build_evaluation_export() -> CsvEvaluationExport:
+    return CsvEvaluationExport()
+
+
+def build_token_usage_summary(settings: Settings) -> dict[str, TokenTotals]:
+    return summarize_token_log(settings.llm_cache_dir / TOKEN_LOG_NAME)
 
 
 def build_load_warehouse(settings: Settings) -> LoadWarehouse:
@@ -477,11 +491,21 @@ class ApiServices:
 
 def build_api_services(settings: Settings) -> ApiServices:
     engine = _engine_or_none(settings)
-    queries: ApiQueries = PostgresApiQueries(engine) if engine else UnconfiguredApiQueries()
+    queries: ApiQueries = (
+        PostgresApiQueries(
+            engine,
+            verdict_threshold=settings.verdict_threshold_level,
+            disagreement_min_gap=settings.disagreement_min_gap,
+        )
+        if engine
+        else UnconfiguredApiQueries()
+    )
     probe: HealthProbe = PostgresHealthProbe(engine) if engine else UnconfiguredHealthProbe()
     policy = MaxLevelPolicy(settings.verdict_threshold_level)
     return ApiServices(
-        documents=QueryDocuments(queries=queries, policy=policy),
+        documents=QueryDocuments(
+            queries=queries, policy=policy, disagreement_min_gap=settings.disagreement_min_gap
+        ),
         review=ReviewClause(
             queries=queries, toxicity=_build_toxicity_repository(settings), clock=SystemClock()
         ),

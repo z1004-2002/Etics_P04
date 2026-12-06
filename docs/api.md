@@ -30,9 +30,13 @@ Format unique : `{"error": {"code": "...", "message": "..."}}`.
 `{status, database, llm:{backend, model, max_calls_per_run, token_budget}}` — limites configurées, pas le quota restant.
 
 ### `GET /documents`
-Filtres : `split` (`train|dev|test`), `type` (`CDI|CDD|stage|alternance|temps_partiel`), `origine` (`reel|modele|genere`), `source` (méthode servant au niveau affiché), `limit` (1–200, défaut 50), `offset`.
-Réponse : `{items, total, limit, offset}` ; chaque item : `id, filename, contract_type, origin, label_dataset, split, completeness_pct, max_level, predicted_toxic`.
+Filtres : `split` (`train|dev|test`), `type` (`CDI|CDD|stage|alternance|temps_partiel`), `origine` (`reel|modele|genere`), `source` (méthode servant au niveau affiché), `verdict` (type de toxicité de la clause au niveau max), `level_min`/`level_max` (0–100), `disagreement_only` (bool), `search` (sous-chaîne du nom de fichier), `sort` (`max_level`), `order` (`asc|desc`, défaut `desc`), `limit` (1–200, défaut 50), `offset`.
+Réponse : `{items, total, limit, offset, stats}` ; chaque item : `id, filename, contract_type, origin, label_dataset, split, completeness_pct, max_level, verdict_type, nb_toxic_clauses, predicted_toxic`.
 `max_level` et `predicted_toxic` sont `null` tant qu'aucune détection n'a tourné. `label_dataset` est l'étiquette du dossier (vérité terrain **du document**).
+`stats` (`total_documents, unverified_clauses, verdict_mismatch, disagreement_clauses`) est **global**, non affecté par les filtres (compteurs d'en-tête du front).
+
+### `GET /documents/export.csv`
+CSV des documents, mêmes filtres que `GET /documents` (sans pagination, plafonné à 5000 lignes).
 
 ### `GET /documents/{id}`
 Document + `contract` (champs structurés normalisés ; citations dans `contract.details.citations`).
@@ -46,8 +50,15 @@ Un verdict par méthode : `source, modele, prompt_version, max_level, mean_level
 ### `POST /clauses/{id}/review`
 Corps : `{toxicity_type, level, comment, annotator?}`. Crée une **nouvelle** ligne `source=annotation`, `is_gold=true` ; n'écrase jamais rien. Relecture facultative : ne pas la présenter comme une vérité terrain complète.
 
+### `GET /disagreements?unverified_only=&limit=&offset=`
+Clauses où au moins deux méthodes (hors correction humaine) divergent (type de toxicité différent, ou écart de niveau ≥ `DISAGREEMENT_MIN_GAP`), non vérifiées d'abord puis par écart décroissant.
+Réponse : `{items, total, limit, offset}` ; chaque item : `clause_id, document_id, filename, clause_title, clause_text, levels{"source/modele/version": niveau}, gap, nb_types, verified`. `verified` = une correction humaine (`source=annotation`) existe déjà pour cette clause.
+
+### `GET /disagreements/export.csv`
+CSV des désaccords, même filtre `unverified_only` (plafonné à 5000 lignes).
+
 ### `GET /metrics?split=dev|test[&confirm_test=true]`
-Métriques **au niveau document**, une entrée par méthode : `confusion{tp,fp,fn,tn,precision,recall,f1,accuracy}`, `roc_auc`, `pr_auc`, `threshold`, `documents_scored / documents_in_split`, `by_origin[]`, `by_contract_type[]`. Valeurs `null` si non calculables. `split=test` exige `confirm_test=true` (mesure unique) ; sinon 409. Aucune métrique de justesse au niveau clause n'existe.
+Métriques **au niveau document**, une entrée par méthode : `confusion{tp,fp,fn,tn,precision,recall,f1,accuracy}`, `roc_auc`, `pr_auc`, `nb_calls`, `threshold`, `documents_scored / documents_in_split`, `precision_ci/recall_ci/f1_ci/roc_auc_ci/pr_auc_ci` (intervalle de confiance à 95 % par rééchantillonnage de documents, `{lower, upper}` ou `null`), `false_negatives[]` (documents `toxique` sans clause signalée), `flagged_in_non_toxic[]` (documents `non_toxique` avec une clause signalée — ces deux listes sont à relire, pas une mesure), `by_origin[]`, `by_contract_type[]` (chaque groupe porte aussi `roc_auc`). Valeurs `null` si non calculables. `split=test` exige `confirm_test=true` (mesure unique) ; sinon 409. Aucune métrique de justesse au niveau clause n'existe.
 
 ### `POST /documents?filename=&mode=reel|simulation&analyze=true`
 Corps = octets du fichier (PDF, DOCX, TXT), taille max `UPLOAD_MAX_MB`.

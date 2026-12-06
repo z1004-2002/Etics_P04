@@ -26,6 +26,8 @@ MAX_BACKOFF_SECONDS = 60.0
 
 StructuredMode = Literal["json_schema", "json_object"]
 _VERBOSE_KEYS = ("title", "description")
+# Erreurs de configuration (clé, modèle, permissions) : une reprise ne peut pas les résoudre.
+_NON_RETRYABLE_ERRORS = (groq.AuthenticationError, groq.PermissionDeniedError, groq.NotFoundError)
 
 
 class GroqLLMClient:
@@ -81,10 +83,13 @@ class GroqLLMClient:
         self, messages: Sequence[ChatMessage], schema: dict[str, Any]
     ) -> dict[str, Any]:
         prompt_chars = sum(len(m.content) for m in messages) + len(json.dumps(schema))
-        self._limiter.acquire(prompt_chars // CHARS_PER_TOKEN + ESTIMATED_COMPLETION_TOKENS)
+        tokens = prompt_chars // CHARS_PER_TOKEN + ESTIMATED_COMPLETION_TOKENS
         if self._sdk is None:
             self._sdk = self._sdk_factory()
         for attempt in range(self._max_retries + 1):
+            # Chaque tentative (y compris les reprises) respecte l'espacement minimal : des
+            # reprises rapprochées ne doivent pas, à elles seules, dépasser la limite serveur.
+            self._limiter.acquire(tokens)
             try:
                 completion = self._sdk.chat.completions.create(**self._request(messages, schema))
             except groq.RateLimitError as error:
@@ -96,8 +101,20 @@ class GroqLLMClient:
                 logger.warning("429 reçu, nouvelle tentative dans %.1f s", delay)
                 self._sleep(delay)
                 continue
+            except _NON_RETRYABLE_ERRORS as error:
+                raise LLMUnavailableError(f"Erreur de configuration Groq : {error}") from error
             except groq.APIError as error:
-                raise LLMUnavailableError(f"Erreur de l'API Groq : {error}") from error
+                # Ex. erreur ponctuelle de validation JSON côté Groq (`json_validate_failed`) :
+                # une reprise identique (temperature=0) peut suffire si l'incident est passager.
+                if attempt == self._max_retries:
+                    raise LLMUnavailableError(
+                        f"Erreur de l'API Groq persistante après {self._max_retries} reprises : "
+                        f"{error}"
+                    ) from error
+                delay = _backoff(attempt)
+                logger.warning("Erreur API Groq (%s), nouvelle tentative dans %.1f s", error, delay)
+                self._sleep(delay)
+                continue
             return self._parse(completion)
         raise AssertionError("inaccessible")  # pragma: no cover
 

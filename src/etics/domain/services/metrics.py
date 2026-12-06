@@ -1,6 +1,7 @@
 """Métriques de classification au niveau document (aucune mesure au niveau clause)."""
 
-from collections.abc import Sequence
+import random
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 
@@ -72,6 +73,41 @@ def average_precision(scores: Sequence[float], labels: Sequence[bool]) -> float 
         result += (recall - previous_recall) * precision
         previous_recall = recall
     return result
+
+
+@dataclass(frozen=True)
+class ConfidenceInterval:
+    lower: float
+    upper: float
+
+
+def bootstrap_confidence_interval(
+    metric: Callable[[Sequence[bool], Sequence[int]], float | None],
+    labels: Sequence[bool],
+    scores: Sequence[int],
+    *,
+    resamples: int,
+    seed: int,
+    confidence: float = 0.95,
+) -> ConfidenceInterval | None:
+    """Rééchantillonnage de documents (avec remise) ; `None` si le corpus est vide."""
+    n = len(labels)
+    if n == 0:
+        return None
+    rng = random.Random(seed)
+    values: list[float] = []
+    for _ in range(resamples):
+        indices = [rng.randrange(n) for _ in range(n)]
+        value = metric([labels[i] for i in indices], [scores[i] for i in indices])
+        if value is not None:
+            values.append(value)
+    if not values:
+        return None
+    values.sort()
+    alpha = (1 - confidence) / 2
+    lower = values[max(0, int(alpha * len(values)))]
+    upper = values[min(len(values) - 1, int((1 - alpha) * len(values)))]
+    return ConfidenceInterval(lower, upper)
 
 
 def choose_threshold(

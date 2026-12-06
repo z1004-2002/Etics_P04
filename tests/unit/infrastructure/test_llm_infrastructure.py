@@ -18,7 +18,7 @@ from etics.infrastructure.llm.cache import DiskLlmCache, cache_key
 from etics.infrastructure.llm.groq_client import GroqLLMClient, StructuredMode
 from etics.infrastructure.llm.prompt_provider import FilePromptProvider
 from etics.infrastructure.llm.rate_limiter import TokenRateLimiter
-from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog
+from etics.infrastructure.llm.usage import LLMUsageTracker, TokenLog, summarize_token_log
 
 SCHEMA: dict[str, Any] = {"type": "object"}
 MESSAGES = [ChatMessage("system", "s"), ChatMessage("user", "contenu anonymisé")]
@@ -37,6 +37,12 @@ def rate_limit_error(retry_after: str | None) -> groq.RateLimitError:
     request = httpx.Request("POST", "https://api.groq.com/x")
     response = httpx.Response(429, headers=headers, request=request)
     return groq.RateLimitError("limite", response=response, body=None)
+
+
+def api_error(status: int, cls: type[groq.APIStatusError] = groq.BadRequestError) -> Exception:
+    request = httpx.Request("POST", "https://api.groq.com/x")
+    response = httpx.Response(status, request=request)
+    return cls("erreur", response=response, body=None)
 
 
 class FakeSdk:
@@ -181,6 +187,64 @@ def test_persistent_429_ends_with_unavailable_error(tmp_path: Path) -> None:
     assert len(setup.sdk.requests) == 3
 
 
+def test_a_transient_api_error_is_retried_then_succeeds(tmp_path: Path) -> None:
+    setup = Setup(tmp_path, FakeSdk(api_error(400), completion()))
+
+    result = setup.client.generate_structured(MESSAGES, SCHEMA)
+
+    assert result == {"ok": True}
+    assert setup.sleeps == [1.0]
+
+
+def test_a_persistent_api_error_ends_with_unavailable_error(tmp_path: Path) -> None:
+    errors = [api_error(400) for _ in range(3)]
+    setup = Setup(tmp_path, FakeSdk(*errors), retries=2)
+
+    with pytest.raises(LLMUnavailableError, match="2 reprises"):
+        setup.client.generate_structured(MESSAGES, SCHEMA)
+
+    assert len(setup.sdk.requests) == 3
+
+
+@pytest.mark.parametrize(
+    "cls", [groq.AuthenticationError, groq.PermissionDeniedError, groq.NotFoundError]
+)
+def test_a_configuration_error_is_never_retried(
+    tmp_path: Path, cls: type[groq.APIStatusError]
+) -> None:
+    setup = Setup(tmp_path, FakeSdk(api_error(401, cls), completion()))
+
+    with pytest.raises(LLMUnavailableError, match="configuration"):
+        setup.client.generate_structured(MESSAGES, SCHEMA)
+
+    assert len(setup.sdk.requests) == 1
+
+
+def test_retries_also_respect_the_rate_limiter_minimum_interval(tmp_path: Path) -> None:
+    clock = {"now": 0.0}
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock["now"] += seconds
+
+    limiter = TokenRateLimiter(10**9, min_interval=5.0, sleep=sleep, now=lambda: clock["now"])
+    client = GroqLLMClient(
+        sdk_factory=lambda: FakeSdk(rate_limit_error("1"), completion()),
+        model_id="m1",
+        cache=DiskLlmCache(tmp_path / "cache"),
+        limiter=limiter,
+        tracker=LLMUsageTracker(10, 10_000),
+        token_log=TokenLog(tmp_path / "usage.jsonl"),
+        sleep=sleep,
+    )
+
+    client.generate_structured(MESSAGES, SCHEMA)
+
+    # 1.0 (retry-after du 429), puis le reste de l'espacement minimal (5.0 - 1.0 déjà écoulée).
+    assert sleeps == [1.0, 4.0]
+
+
 def test_call_ceiling_stops_cleanly_but_cache_still_answers(tmp_path: Path) -> None:
     setup = Setup(tmp_path, FakeSdk(completion()), max_calls=1)
     setup.client.generate_structured(MESSAGES, SCHEMA)
@@ -209,6 +273,26 @@ def test_token_log_records_usage_without_any_contract_text(tmp_path: Path) -> No
 
     assert (line["model"], line["prompt_tokens"], line["completion_tokens"]) == ("m1", 90, 10)
     assert "anonymisé" not in json.dumps(line)
+
+
+def test_summarize_token_log_aggregates_by_model(tmp_path: Path) -> None:
+    path = tmp_path / "usage.jsonl"
+    TokenLog(path).append("m1", 100, 10)
+    TokenLog(path).append("m1", 50, 5)
+    TokenLog(path).append("m2", 20, 2)
+
+    totals = summarize_token_log(path)
+
+    assert (totals["m1"].calls, totals["m1"].prompt_tokens, totals["m1"].completion_tokens) == (
+        2,
+        150,
+        15,
+    )
+    assert totals["m2"].calls == 1
+
+
+def test_summarize_token_log_without_a_file_is_empty(tmp_path: Path) -> None:
+    assert summarize_token_log(tmp_path / "missing.jsonl") == {}
 
 
 @pytest.mark.parametrize("content", ["pas du json", "[1, 2]"])
@@ -243,6 +327,37 @@ def test_rate_limiter_does_not_block_a_request_larger_than_the_limit() -> None:
     limiter = TokenRateLimiter(100, sleep=lambda _: pytest.fail("ne doit pas attendre"))
 
     limiter.acquire(5000)
+
+
+def test_min_interval_is_enforced_between_two_calls() -> None:
+    clock = {"now": 0.0}
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock["now"] += seconds
+
+    limiter = TokenRateLimiter(10**9, min_interval=5.0, sleep=sleep, now=lambda: clock["now"])
+    limiter.acquire(1)
+
+    limiter.acquire(1)
+
+    assert sleeps == [5.0]
+
+
+def test_min_interval_does_not_wait_if_already_elapsed() -> None:
+    clock = {"now": 0.0}
+
+    limiter = TokenRateLimiter(
+        10**9,
+        min_interval=5.0,
+        sleep=lambda _: pytest.fail("ne doit pas attendre"),
+        now=lambda: clock["now"],
+    )
+    limiter.acquire(1)
+    clock["now"] += 6.0
+
+    limiter.acquire(1)
 
 
 def test_disk_cache_roundtrip_and_miss(tmp_path: Path) -> None:

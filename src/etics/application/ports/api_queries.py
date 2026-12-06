@@ -4,8 +4,10 @@ from typing import Protocol
 
 from etics.application.read_models import (
     ClauseWithAssessments,
+    DisagreementRow,
     DocumentDetail,
     DocumentFilter,
+    DocumentStats,
     DocumentSummary,
     MethodVerdictRow,
 )
@@ -16,6 +18,16 @@ class ApiQueries(Protocol):
         self, filters: DocumentFilter, *, limit: int, offset: int
     ) -> tuple[list[DocumentSummary], int]:
         """Page de documents et nombre total correspondant aux filtres."""
+        ...
+
+    def document_stats(self) -> DocumentStats:
+        """Compteurs globaux (non filtrés) affichés en en-tête de la liste des documents."""
+        ...
+
+    def list_disagreements(
+        self, *, unverified_only: bool, min_gap: int, limit: int, offset: int
+    ) -> tuple[list[DisagreementRow], int]:
+        """Clauses où au moins deux méthodes divergent (type ou écart ≥ `min_gap`)."""
         ...
 
     def get_document(self, document_id: int) -> DocumentDetail | None: ...

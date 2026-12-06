@@ -13,13 +13,15 @@ from etics.application.evaluation import EvaluationReport, GroupMetrics, MethodE
 from etics.application.read_models import (
     AssessmentView,
     ClauseWithAssessments,
+    DisagreementRow,
     DocumentDetail,
+    DocumentStats,
     DocumentSummary,
     HealthReport,
     MethodVerdict,
 )
 from etics.domain.entities import ToxicityAssessment
-from etics.domain.services.metrics import ConfusionMatrix
+from etics.domain.services.metrics import ConfidenceInterval, ConfusionMatrix
 from etics.domain.value_objects import ToxicityType
 
 
@@ -44,6 +46,15 @@ class DocumentSummaryOut(BaseModel):
     max_level: int | None = Field(description="Niveau maximum des clauses, 0-100.")
     predicted_toxic: bool | None = Field(description="Verdict prédit ; `null` sans détection.")
     completeness_pct: float | None
+    verdict_type: str | None = Field(description="Type de toxicité de la clause au niveau max.")
+    nb_toxic_clauses: int = Field(description="Clauses non `saine` pour la méthode affichée.")
+
+
+class DocumentStatsOut(BaseModel):
+    total_documents: int
+    unverified_clauses: int
+    verdict_mismatch: int
+    disagreement_clauses: int
 
 
 class DocumentPageOut(BaseModel):
@@ -51,6 +62,7 @@ class DocumentPageOut(BaseModel):
     total: int
     limit: int
     offset: int
+    stats: DocumentStatsOut = Field(description="Compteurs globaux, non affectés par les filtres.")
 
 
 class DocumentDetailOut(BaseModel):
@@ -129,6 +141,12 @@ class ConfusionOut(BaseModel):
 class GroupMetricsOut(BaseModel):
     name: str
     confusion: ConfusionOut
+    roc_auc: float | None
+
+
+class ConfidenceIntervalOut(BaseModel):
+    lower: float
+    upper: float
 
 
 class MethodMetricsOut(BaseModel):
@@ -137,10 +155,24 @@ class MethodMetricsOut(BaseModel):
     prompt_version: str
     documents_scored: int
     documents_in_split: int
+    nb_calls: int = Field(description="Appels LLM (0 pour `regles`/`embeddings_ml`).")
     threshold: int | None = Field(description="Seuil choisi sur `dev`, appliqué tel quel.")
     confusion: ConfusionOut | None
     roc_auc: float | None
     pr_auc: float | None
+    precision_ci: ConfidenceIntervalOut | None = Field(
+        description="Intervalle de confiance à 95 % par rééchantillonnage de documents."
+    )
+    recall_ci: ConfidenceIntervalOut | None
+    f1_ci: ConfidenceIntervalOut | None
+    roc_auc_ci: ConfidenceIntervalOut | None
+    pr_auc_ci: ConfidenceIntervalOut | None
+    false_negatives: list[int] = Field(
+        description="Documents `toxique` sans aucune clause signalée : à relire."
+    )
+    flagged_in_non_toxic: list[int] = Field(
+        description="Documents `non_toxique` avec au moins une clause signalée : à relire."
+    )
     by_origin: list[GroupMetricsOut]
     by_contract_type: list[GroupMetricsOut]
 
@@ -149,6 +181,25 @@ class MetricsOut(BaseModel):
     split: str
     min_precision: float
     methods: list[MethodMetricsOut]
+
+
+class DisagreementOut(BaseModel):
+    clause_id: int
+    document_id: int
+    filename: str
+    clause_title: str | None
+    clause_text: str
+    levels: dict[str, int] = Field(description="Niveau (0-100) par méthode « source/modèle/v ».")
+    gap: int = Field(description="Écart entre le niveau maximum et minimum, en points.")
+    nb_types: int = Field(description="Nombre de types de toxicité distincts renvoyés.")
+    verified: bool = Field(description="Une correction humaine existe déjà pour cette clause.")
+
+
+class DisagreementPageOut(BaseModel):
+    items: list[DisagreementOut]
+    total: int
+    limit: int
+    offset: int
 
 
 class AnalysisOut(BaseModel):
@@ -189,6 +240,17 @@ def summary_out(item: DocumentSummary, predicted_toxic: bool | None) -> Document
         max_level=item.max_level,
         predicted_toxic=predicted_toxic,
         completeness_pct=item.completeness_pct,
+        verdict_type=item.verdict_type,
+        nb_toxic_clauses=item.nb_toxic_clauses,
+    )
+
+
+def stats_out(item: DocumentStats) -> DocumentStatsOut:
+    return DocumentStatsOut(
+        total_documents=item.total_documents,
+        unverified_clauses=item.unverified_clauses,
+        verdict_mismatch=item.verdict_mismatch,
+        disagreement_clauses=item.disagreement_clauses,
     )
 
 
@@ -275,7 +337,13 @@ def _confusion_out(matrix: ConfusionMatrix) -> ConfusionOut:
 
 
 def _group_out(group: GroupMetrics) -> GroupMetricsOut:
-    return GroupMetricsOut(name=group.name, confusion=_confusion_out(group.confusion))
+    return GroupMetricsOut(
+        name=group.name, confusion=_confusion_out(group.confusion), roc_auc=group.roc_auc
+    )
+
+
+def _ci_out(ci: ConfidenceInterval | None) -> ConfidenceIntervalOut | None:
+    return None if ci is None else ConfidenceIntervalOut(lower=ci.lower, upper=ci.upper)
 
 
 def _method_metrics_out(item: MethodEvaluation) -> MethodMetricsOut:
@@ -285,10 +353,18 @@ def _method_metrics_out(item: MethodEvaluation) -> MethodMetricsOut:
         prompt_version=item.method.prompt_version,
         documents_scored=item.nb_scored,
         documents_in_split=item.nb_in_split,
+        nb_calls=item.nb_calls,
         threshold=item.threshold,
         confusion=_confusion_out(item.confusion) if item.confusion else None,
         roc_auc=item.roc_auc,
         pr_auc=item.pr_auc,
+        precision_ci=_ci_out(item.precision_ci),
+        recall_ci=_ci_out(item.recall_ci),
+        f1_ci=_ci_out(item.f1_ci),
+        roc_auc_ci=_ci_out(item.roc_auc_ci),
+        pr_auc_ci=_ci_out(item.pr_auc_ci),
+        false_negatives=list(item.false_negatives),
+        flagged_in_non_toxic=list(item.flagged_in_non_toxic),
         by_origin=[_group_out(g) for g in item.by_origin],
         by_contract_type=[_group_out(g) for g in item.by_contract_type],
     )
@@ -299,6 +375,20 @@ def metrics_out(report: EvaluationReport) -> MetricsOut:
         split=report.split.value,
         min_precision=report.min_precision,
         methods=[_method_metrics_out(m) for m in report.methods],
+    )
+
+
+def disagreement_out(item: DisagreementRow) -> DisagreementOut:
+    return DisagreementOut(
+        clause_id=item.clause_id,
+        document_id=item.document_id,
+        filename=item.filename,
+        clause_title=item.clause_title,
+        clause_text=item.clause_text,
+        levels=dict(item.levels),
+        gap=item.gap,
+        nb_types=item.nb_types,
+        verified=item.verified,
     )
 
 

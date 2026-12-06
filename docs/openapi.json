@@ -167,6 +167,24 @@
         "title": "ClauseOut",
         "type": "object"
       },
+      "ConfidenceIntervalOut": {
+        "properties": {
+          "lower": {
+            "title": "Lower",
+            "type": "number"
+          },
+          "upper": {
+            "title": "Upper",
+            "type": "number"
+          }
+        },
+        "required": [
+          "lower",
+          "upper"
+        ],
+        "title": "ConfidenceIntervalOut",
+        "type": "object"
+      },
       "ConfusionOut": {
         "properties": {
           "accuracy": {
@@ -253,6 +271,104 @@
         ],
         "title": "ContractType",
         "type": "string"
+      },
+      "DisagreementOut": {
+        "properties": {
+          "clause_id": {
+            "title": "Clause Id",
+            "type": "integer"
+          },
+          "clause_text": {
+            "title": "Clause Text",
+            "type": "string"
+          },
+          "clause_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Clause Title"
+          },
+          "document_id": {
+            "title": "Document Id",
+            "type": "integer"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "gap": {
+            "description": "Écart entre le niveau maximum et minimum, en points.",
+            "title": "Gap",
+            "type": "integer"
+          },
+          "levels": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Niveau (0-100) par méthode « source/modèle/v ».",
+            "title": "Levels",
+            "type": "object"
+          },
+          "nb_types": {
+            "description": "Nombre de types de toxicité distincts renvoyés.",
+            "title": "Nb Types",
+            "type": "integer"
+          },
+          "verified": {
+            "description": "Une correction humaine existe déjà pour cette clause.",
+            "title": "Verified",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "clause_id",
+          "document_id",
+          "filename",
+          "clause_title",
+          "clause_text",
+          "levels",
+          "gap",
+          "nb_types",
+          "verified"
+        ],
+        "title": "DisagreementOut",
+        "type": "object"
+      },
+      "DisagreementPageOut": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DisagreementOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "limit",
+          "offset"
+        ],
+        "title": "DisagreementPageOut",
+        "type": "object"
       },
       "DocumentDetailOut": {
         "properties": {
@@ -368,6 +484,10 @@
             "title": "Offset",
             "type": "integer"
           },
+          "stats": {
+            "$ref": "#/components/schemas/DocumentStatsOut",
+            "description": "Compteurs globaux, non affectés par les filtres."
+          },
           "total": {
             "title": "Total",
             "type": "integer"
@@ -377,9 +497,38 @@
           "items",
           "total",
           "limit",
-          "offset"
+          "offset",
+          "stats"
         ],
         "title": "DocumentPageOut",
+        "type": "object"
+      },
+      "DocumentStatsOut": {
+        "properties": {
+          "disagreement_clauses": {
+            "title": "Disagreement Clauses",
+            "type": "integer"
+          },
+          "total_documents": {
+            "title": "Total Documents",
+            "type": "integer"
+          },
+          "unverified_clauses": {
+            "title": "Unverified Clauses",
+            "type": "integer"
+          },
+          "verdict_mismatch": {
+            "title": "Verdict Mismatch",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_documents",
+          "unverified_clauses",
+          "verdict_mismatch",
+          "disagreement_clauses"
+        ],
+        "title": "DocumentStatsOut",
         "type": "object"
       },
       "DocumentSummaryOut": {
@@ -438,6 +587,11 @@
             "description": "Niveau maximum des clauses, 0-100.",
             "title": "Max Level"
           },
+          "nb_toxic_clauses": {
+            "description": "Clauses non `saine` pour la méthode affichée.",
+            "title": "Nb Toxic Clauses",
+            "type": "integer"
+          },
           "origin": {
             "anyOf": [
               {
@@ -471,6 +625,18 @@
               }
             ],
             "title": "Split"
+          },
+          "verdict_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Type de toxicité de la clause au niveau max.",
+            "title": "Verdict Type"
           }
         },
         "required": [
@@ -482,7 +648,9 @@
           "origin",
           "max_level",
           "predicted_toxic",
-          "completeness_pct"
+          "completeness_pct",
+          "verdict_type",
+          "nb_toxic_clauses"
         ],
         "title": "DocumentSummaryOut",
         "type": "object"
@@ -526,11 +694,23 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "roc_auc": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Roc Auc"
           }
         },
         "required": [
           "name",
-          "confusion"
+          "confusion",
+          "roc_auc"
         ],
         "title": "GroupMetricsOut",
         "type": "object"
@@ -619,9 +799,40 @@
             "title": "Documents Scored",
             "type": "integer"
           },
+          "f1_ci": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceIntervalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "false_negatives": {
+            "description": "Documents `toxique` sans aucune clause signalée : à relire.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "False Negatives",
+            "type": "array"
+          },
+          "flagged_in_non_toxic": {
+            "description": "Documents `non_toxique` avec au moins une clause signalée : à relire.",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Flagged In Non Toxic",
+            "type": "array"
+          },
           "modele": {
             "title": "Modele",
             "type": "string"
+          },
+          "nb_calls": {
+            "description": "Appels LLM (0 pour `regles`/`embeddings_ml`).",
+            "title": "Nb Calls",
+            "type": "integer"
           },
           "pr_auc": {
             "anyOf": [
@@ -634,9 +845,40 @@
             ],
             "title": "Pr Auc"
           },
+          "pr_auc_ci": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceIntervalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "precision_ci": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceIntervalOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Intervalle de confiance à 95 % par rééchantillonnage de documents."
+          },
           "prompt_version": {
             "title": "Prompt Version",
             "type": "string"
+          },
+          "recall_ci": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceIntervalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "roc_auc": {
             "anyOf": [
@@ -648,6 +890,16 @@
               }
             ],
             "title": "Roc Auc"
+          },
+          "roc_auc_ci": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConfidenceIntervalOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "source": {
             "title": "Source",
@@ -672,10 +924,18 @@
           "prompt_version",
           "documents_scored",
           "documents_in_split",
+          "nb_calls",
           "threshold",
           "confusion",
           "roc_auc",
           "pr_auc",
+          "precision_ci",
+          "recall_ci",
+          "f1_ci",
+          "roc_auc_ci",
+          "pr_auc_ci",
+          "false_negatives",
+          "flagged_in_non_toxic",
           "by_origin",
           "by_contract_type"
         ],
@@ -1024,9 +1284,160 @@
         ]
       }
     },
+    "/api/v1/disagreements": {
+      "get": {
+        "description": "Clauses où les méthodes divergent, non vérifiées d'abord puis par écart décroissant.",
+        "operationId": "list_disagreements_api_v1_disagreements_get",
+        "parameters": [
+          {
+            "description": "N'affiche que les clauses sans correction humaine",
+            "in": "query",
+            "name": "unverified_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "N'affiche que les clauses sans correction humaine",
+              "title": "Unverified Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DisagreementPageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "List Disagreements",
+        "tags": [
+          "relecture"
+        ]
+      }
+    },
+    "/api/v1/disagreements/export.csv": {
+      "get": {
+        "description": "CSV des désaccords (mêmes filtres que `/disagreements`).",
+        "operationId": "export_disagreements_api_v1_disagreements_export_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "unverified_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Unverified Only",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Export Disagreements",
+        "tags": [
+          "relecture"
+        ]
+      }
+    },
     "/api/v1/documents": {
       "get": {
-        "description": "Liste paginée des documents, filtrable par split, type de contrat et origine.",
+        "description": "Liste paginée des documents ; filtres, tri et compteurs globaux (`stats`).",
         "operationId": "list_documents_api_v1_documents_get",
         "parameters": [
           {
@@ -1093,6 +1504,121 @@
               ],
               "description": "Méthode du niveau affiché",
               "title": "Source"
+            }
+          },
+          {
+            "description": "Type de toxicité au niveau max",
+            "in": "query",
+            "name": "verdict",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ToxicityType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Type de toxicité au niveau max",
+              "title": "Verdict"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level Max"
+            }
+          },
+          {
+            "description": "N'affiche que les documents avec une clause en désaccord",
+            "in": "query",
+            "name": "disagreement_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "N'affiche que les documents avec une clause en désaccord",
+              "title": "Disagreement Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Sous-chaîne du nom de fichier",
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Sous-chaîne du nom de fichier",
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "max_level",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
             }
           },
           {
@@ -1249,6 +1775,231 @@
           }
         },
         "summary": "Post Document",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
+    "/api/v1/documents/export.csv": {
+      "get": {
+        "description": "CSV des documents correspondant aux filtres (mêmes filtres que `/documents`).",
+        "operationId": "export_documents_api_v1_documents_export_csv_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "split",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Split"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Split"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ContractType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "origine",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Origin"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Origine"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/AssessmentSource"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Source"
+            }
+          },
+          {
+            "in": "query",
+            "name": "verdict",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/ToxicityType"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Verdict"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level_min",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level Min"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level_max",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 100,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level Max"
+            }
+          },
+          {
+            "in": "query",
+            "name": "disagreement_only",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Disagreement Only",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Search"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "const": "max_level",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Sort"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Export Documents",
         "tags": [
           "documents"
         ]

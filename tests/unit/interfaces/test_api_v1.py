@@ -12,7 +12,9 @@ from etics.application.read_models import (
     AssessmentView,
     ClauseView,
     ClauseWithAssessments,
+    DisagreementRow,
     DocumentDetail,
+    DocumentStats,
     DocumentSummary,
     MethodVerdictRow,
 )
@@ -50,6 +52,10 @@ SUMMARIES = [
 DETAIL = DocumentDetail(
     1, "a.pdf", "CDI", "genere", "dev", "toxique", "pdf", 3, {"trial_period_days": 90}
 )
+DISAGREEMENTS = [
+    DisagreementRow(7, 1, "a.pdf", "Objet", "Texte anonymisé", {"regles/-/-": 10}, 70, 2, False),
+    DisagreementRow(8, 1, "a.pdf", "Mobilité", "Texte", {"regles/-/-": 20}, 50, 2, True),
+]
 
 
 @pytest.fixture
@@ -64,6 +70,8 @@ def client(tmp_path: Path, toxicity: InMemoryToxicityRepository) -> Iterator[Tes
         [DETAIL],
         {1: [CLAUSE]},
         {1: [MethodVerdictRow("regles", "", "", 80, 45.0, 1, 2)]},
+        DISAGREEMENTS,
+        stats=DocumentStats(3, 5, 1, 2),
     )
     policy = MaxLevelPolicy(threshold=50)
     memberships = [
@@ -125,6 +133,37 @@ def test_documents_can_be_filtered_by_split_type_and_origin(client: TestClient) 
 
     assert [i["id"] for i in items] == [3]
     assert items[0]["predicted_toxic"] is False
+
+
+def test_documents_can_be_searched_by_filename_substring(client: TestClient) -> None:
+    items = client.get("/api/v1/documents", params={"search": "b."}).json()["items"]
+
+    assert [i["id"] for i in items] == [2]
+
+
+def test_documents_can_be_filtered_by_level_range(client: TestClient) -> None:
+    items = client.get("/api/v1/documents", params={"level_min": 50}).json()["items"]
+
+    assert [i["id"] for i in items] == [1]
+
+
+def test_documents_can_be_sorted_by_max_level(client: TestClient) -> None:
+    items = client.get("/api/v1/documents", params={"sort": "max_level", "order": "desc"}).json()[
+        "items"
+    ]
+
+    assert [i["id"] for i in items] == [1, 3, 2]
+
+
+def test_documents_page_exposes_global_stats(client: TestClient) -> None:
+    body = client.get("/api/v1/documents").json()
+
+    assert body["stats"] == {
+        "total_documents": 3,
+        "unverified_clauses": 5,
+        "verdict_mismatch": 1,
+        "disagreement_clauses": 2,
+    }
 
 
 def test_unknown_filter_value_is_a_uniform_validation_error(client: TestClient) -> None:
@@ -196,6 +235,34 @@ def test_invalid_review_is_rejected(client: TestClient, body: dict[str, object])
     assert client.post("/api/v1/clauses/7/review", json=body).status_code == 422
 
 
+def test_disagreements_are_sorted_unverified_first_then_by_gap(client: TestClient) -> None:
+    body = client.get("/api/v1/disagreements").json()
+
+    assert [i["clause_id"] for i in body["items"]] == [7, 8]
+    assert body["items"][0]["verified"] is False
+
+
+def test_disagreements_can_be_filtered_to_unverified_only(client: TestClient) -> None:
+    body = client.get("/api/v1/disagreements", params={"unverified_only": True}).json()
+
+    assert [i["clause_id"] for i in body["items"]] == [7]
+    assert body["total"] == 1
+
+
+def test_documents_export_csv_matches_the_same_filters(client: TestClient) -> None:
+    response = client.get("/api/v1/documents/export.csv", params={"split": "train"})
+
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "c.pdf" in response.text and "a.pdf" not in response.text
+
+
+def test_disagreements_export_csv_lists_clauses(client: TestClient) -> None:
+    response = client.get("/api/v1/disagreements/export.csv")
+
+    assert response.headers["content-type"].startswith("text/csv")
+    assert "Mobilité" in response.text
+
+
 def test_metrics_are_given_at_document_level(client: TestClient) -> None:
     body = client.get("/api/v1/metrics", params={"split": "dev"}).json()
 
@@ -203,6 +270,16 @@ def test_metrics_are_given_at_document_level(client: TestClient) -> None:
     assert method["threshold"] == 90
     assert (method["confusion"]["tp"], method["confusion"]["fp"]) == (1, 0)
     assert method["roc_auc"] == 1.0
+
+
+def test_metrics_expose_calls_confidence_intervals_and_review_lists(client: TestClient) -> None:
+    body = client.get("/api/v1/metrics", params={"split": "dev"}).json()
+
+    method = body["methods"][0]
+    assert method["nb_calls"] == 0  # source `regles` : pas d'appel LLM
+    assert method["roc_auc_ci"]["lower"] <= method["roc_auc"] <= method["roc_auc_ci"]["upper"]
+    assert method["false_negatives"] == []
+    assert method["flagged_in_non_toxic"] == [11]  # score 10 > 0 pour un document non_toxique
 
 
 def test_test_metrics_need_confirmation(client: TestClient) -> None:
@@ -264,7 +341,10 @@ def test_openapi_contract_lists_every_v1_route(client: TestClient) -> None:
         "/api/v1/documents/{document_id}",
         "/api/v1/documents/{document_id}/clauses",
         "/api/v1/documents/{document_id}/verdict",
+        "/api/v1/documents/export.csv",
+        "/api/v1/disagreements/export.csv",
         "/api/v1/clauses/{clause_id}/review",
+        "/api/v1/disagreements",
         "/api/v1/metrics",
     }
 

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from etics.application.token_usage import TokenTotals
+
 
 @dataclass
 class LLMUsageTracker:
@@ -22,6 +24,26 @@ class LLMUsageTracker:
         if self.tokens >= self.token_budget:
             return f"budget de jetons atteint ({self.tokens}/{self.token_budget})"
         return None
+
+
+def summarize_token_log(path: Path) -> dict[str, TokenTotals]:
+    """Lit `token_usage.jsonl` et agrège par modèle ; `{}` si le journal n'existe pas encore."""
+    if not path.exists():
+        return {}
+    totals: dict[str, TokenTotals] = {}
+    with path.open(encoding="utf-8") as handle:
+        for line in handle:
+            if not line.strip():
+                continue
+            entry = json.loads(line)
+            model = entry["model"]
+            current = totals.get(model, TokenTotals(0, 0, 0))
+            totals[model] = TokenTotals(
+                current.calls + 1,
+                current.prompt_tokens + entry["prompt_tokens"],
+                current.completion_tokens + entry["completion_tokens"],
+            )
+    return totals
 
 
 class TokenLog:

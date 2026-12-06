@@ -19,6 +19,8 @@ extraction = ["pdfplumber>=0.11", "python-docx>=1.1", "pytesseract>=0.3"]
 llm = ["groq>=0.9"]
 vector = ["chromadb>=0.5", "sentence-transformers>=3.0"]
 ml = ["scikit-learn>=1.5"]
+# Figures de comparaison exigées par le cahier des charges (M15) ; rien d'équivalent dans le projet.
+eval = ["matplotlib>=3.8"]
 api = ["fastapi>=0.111", "uvicorn>=0.30"]
 # SQLAlchemy Core (requêtes paramétrées sans ORM) + pilote psycopg 3.
 db = ["sqlalchemy>=2.0", "psycopg[binary]>=3.2"]

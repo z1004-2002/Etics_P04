@@ -39,6 +39,13 @@ class DocumentFilter:
     contract_type: str | None = None
     origin: str | None = None
     source: str | None = None
+    level_min: int | None = None
+    level_max: int | None = None
+    verdict_type: str | None = None
+    disagreement_only: bool = False
+    search: str | None = None
+    sort: str | None = None
+    order: str = "desc"
 
 
 @dataclass(frozen=True)
@@ -51,6 +58,18 @@ class DocumentSummary:
     origin: str | None
     max_level: int | None
     completeness_pct: float | None
+    verdict_type: str | None = None
+    nb_toxic_clauses: int = 0
+
+
+@dataclass(frozen=True)
+class DocumentStats:
+    """Compteurs globaux affichés en en-tête de la liste des documents (non filtrés)."""
+
+    total_documents: int
+    unverified_clauses: int
+    verdict_mismatch: int
+    disagreement_clauses: int
 
 
 @dataclass(frozen=True)
@@ -106,6 +125,21 @@ class MethodVerdictRow:
 class MethodVerdict:
     row: MethodVerdictRow
     is_toxic: bool
+
+
+@dataclass(frozen=True)
+class DisagreementRow:
+    """Clause où les méthodes (hors correction humaine) divergent ; à relire en priorité."""
+
+    clause_id: int
+    document_id: int
+    filename: str
+    clause_title: str | None
+    clause_text: str
+    levels: Mapping[str, int]
+    gap: int
+    nb_types: int
+    verified: bool
 
 
 @dataclass(frozen=True)

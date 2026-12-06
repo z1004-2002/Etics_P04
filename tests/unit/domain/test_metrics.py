@@ -1,8 +1,11 @@
+from collections.abc import Sequence
+
 import pytest
 
 from etics.domain.services.metrics import (
     ConfusionMatrix,
     average_precision,
+    bootstrap_confidence_interval,
     choose_threshold,
     roc_auc,
 )
@@ -65,3 +68,31 @@ def test_threshold_prefers_the_higher_precision_when_recall_ties() -> None:
 
 def test_no_threshold_when_the_minimum_precision_is_unreachable() -> None:
     assert choose_threshold([90, 80], [False, True], min_precision=0.9) is None
+
+
+def _accuracy(labels: Sequence[bool], scores: Sequence[int]) -> float | None:
+    return ConfusionMatrix.from_predictions(labels, [s >= 50 for s in scores]).accuracy
+
+
+def test_bootstrap_interval_brackets_the_point_estimate() -> None:
+    labels = [True, True, False, False, False]
+    scores = [90, 60, 40, 30, 10]
+
+    interval = bootstrap_confidence_interval(_accuracy, labels, scores, resamples=200, seed=1)
+
+    assert interval is not None
+    assert interval.lower <= 1.0 <= interval.upper
+
+
+def test_bootstrap_interval_is_reproducible_with_the_same_seed() -> None:
+    labels = [True, True, False, False, False]
+    scores = [90, 60, 40, 30, 10]
+
+    first = bootstrap_confidence_interval(_accuracy, labels, scores, resamples=200, seed=7)
+    second = bootstrap_confidence_interval(_accuracy, labels, scores, resamples=200, seed=7)
+
+    assert first == second
+
+
+def test_bootstrap_interval_on_empty_corpus_is_none() -> None:
+    assert bootstrap_confidence_interval(_accuracy, [], [], resamples=50, seed=1) is None

@@ -33,10 +33,12 @@ from etics.application.errors import ExtractionRejectedError, TextExtractionErro
 from etics.application.evaluation import ClauseFlagStat, ScoredDocument, SplitMembership
 from etics.application.read_models import (
     ClauseWithAssessments,
+    DisagreementRow,
     DocumentContext,
     DocumentDetail,
     DocumentFilter,
     DocumentRef,
+    DocumentStats,
     DocumentSummary,
     MethodVerdictRow,
 )
@@ -401,25 +403,41 @@ class InMemoryApiQueries:
         details: Sequence[DocumentDetail] = (),
         clauses: Mapping[int, Sequence[ClauseWithAssessments]] | None = None,
         verdicts: Mapping[int, Sequence[MethodVerdictRow]] | None = None,
+        disagreements: Sequence[DisagreementRow] = (),
+        *,
+        stats: DocumentStats | None = None,
     ) -> None:
         self._summaries = list(summaries)
         self._details = {d.document_id: d for d in details}
         self._clauses = {k: list(v) for k, v in (clauses or {}).items()}
         self._verdicts = {k: list(v) for k, v in (verdicts or {}).items()}
+        self._disagreements = list(disagreements)
+        self._stats = stats or DocumentStats(0, 0, 0, 0)
         self.last_filters: DocumentFilter | None = None
 
     def list_documents(
         self, filters: DocumentFilter, *, limit: int, offset: int
     ) -> tuple[list[DocumentSummary], int]:
         self.last_filters = filters
+        disagreeing_documents = {d.document_id for d in self._disagreements}
         matching = [
             s
             for s in self._summaries
             if filters.split in (None, s.split)
             and filters.contract_type in (None, s.contract_type)
             and filters.origin in (None, s.origin)
+            and (not filters.search or filters.search.lower() in s.filename.lower())
+            and (filters.level_min is None or (s.max_level or 0) >= filters.level_min)
+            and (filters.level_max is None or (s.max_level or 0) <= filters.level_max)
+            and filters.verdict_type in (None, s.verdict_type)
+            and (not filters.disagreement_only or s.document_id in disagreeing_documents)
         ]
+        if filters.sort == "max_level":
+            matching.sort(key=lambda s: s.max_level or 0, reverse=filters.order != "asc")
         return matching[offset : offset + limit], len(matching)
+
+    def document_stats(self) -> DocumentStats:
+        return self._stats
 
     def get_document(self, document_id: int) -> DocumentDetail | None:
         return self._details.get(document_id)
@@ -444,6 +462,17 @@ class InMemoryApiQueries:
 
     def clause_exists(self, clause_id: int) -> bool:
         return any(c.clause.clause_id == clause_id for cs in self._clauses.values() for c in cs)
+
+    def list_disagreements(
+        self, *, unverified_only: bool, min_gap: int, limit: int, offset: int
+    ) -> tuple[list[DisagreementRow], int]:
+        matching = [
+            d
+            for d in self._disagreements
+            if (d.nb_types > 1 or d.gap >= min_gap) and (not unverified_only or not d.verified)
+        ]
+        matching.sort(key=lambda d: (d.verified, -d.gap, d.clause_id))
+        return matching[offset : offset + limit], len(matching)
 
 
 class FakeHealthProbe:

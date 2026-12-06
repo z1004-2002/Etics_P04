@@ -104,5 +104,85 @@ def test_review_is_stored_as_gold_and_never_overwrites_a_previous_review(engine:
     assert all(a.is_gold and a.source is AssessmentSource.ANNOTATION for a in saved)
 
 
+def _assessment(
+    clause_id: int, source: AssessmentSource, kind: ToxicityType, level: int, *, gold: bool = False
+) -> ToxicityAssessment:
+    return ToxicityAssessment(clause_id, source, kind, ToxicityLevel(level), "R.", is_gold=gold)
+
+
+def test_disagreements_are_sorted_unverified_first_then_by_gap(engine: Engine) -> None:
+    document_id = ingest(engine, 1, LabelDataset.TOXIC)
+    PostgresSplitRepository(engine).assign({document_id: Split.TRAIN})
+    clauses = PostgresDetectionRepository(engine).documents_in_split(Split.TRAIN)[0].clauses
+    assert clauses[0].clause_id is not None and clauses[1].clause_id is not None
+    clause_a, clause_b = clauses[0].clause_id, clauses[1].clause_id
+    PostgresToxicityRepository(engine).save(
+        [
+            _assessment(clause_a, AssessmentSource.RULES, ToxicityType.HEALTHY, 10),
+            _assessment(clause_a, AssessmentSource.EMBEDDINGS_ML, ToxicityType.LEGALLY_TOXIC, 80),
+            _assessment(clause_b, AssessmentSource.RULES, ToxicityType.HEALTHY, 5),
+            _assessment(clause_b, AssessmentSource.EMBEDDINGS_ML, ToxicityType.LEGALLY_TOXIC, 25),
+            _assessment(clause_b, AssessmentSource.ANNOTATION, ToxicityType.HEALTHY, 5, gold=True),
+        ]
+    )
+    queries = PostgresApiQueries(engine)
+
+    items, total = queries.list_disagreements(unverified_only=False, min_gap=20, limit=10, offset=0)
+    unverified, unverified_total = queries.list_disagreements(
+        unverified_only=True, min_gap=20, limit=10, offset=0
+    )
+
+    assert total == 2
+    assert [i.clause_id for i in items] == [clause_a, clause_b]
+    assert (items[0].verified, items[0].gap, items[0].nb_types) == (False, 70, 2)
+    assert items[1].verified is True
+    assert (unverified_total, [i.clause_id for i in unverified]) == (1, [clause_a])
+
+
+def test_document_stats_counts_unverified_clauses_and_disagreements(engine: Engine) -> None:
+    document_id = ingest(engine, 1, LabelDataset.TOXIC)
+    PostgresSplitRepository(engine).assign({document_id: Split.TRAIN})
+    clauses = PostgresDetectionRepository(engine).documents_in_split(Split.TRAIN)[0].clauses
+    assert clauses[0].clause_id is not None
+    clause_a, clause_b = clauses[0].clause_id, clauses[1].clause_id
+    assert clause_b is not None
+    PostgresToxicityRepository(engine).save(
+        [
+            _assessment(clause_a, AssessmentSource.RULES, ToxicityType.HEALTHY, 10),
+            _assessment(clause_a, AssessmentSource.EMBEDDINGS_ML, ToxicityType.LEGALLY_TOXIC, 80),
+        ]
+    )
+    queries = PostgresApiQueries(engine, verdict_threshold=50, disagreement_min_gap=20)
+
+    stats = queries.document_stats()
+
+    assert stats.total_documents >= 1
+    assert stats.unverified_clauses >= 2  # aucune des deux clauses n'a de correction humaine
+    assert stats.disagreement_clauses == 1
+    assert stats.verdict_mismatch == 0  # niveau max 80 >= 50, étiquette toxique : cohérent
+
+
+def test_documents_can_be_searched_filtered_by_level_and_sorted(engine: Engine) -> None:
+    first = ingest(engine, 1, LabelDataset.TOXIC)
+    second = ingest(engine, 2, LabelDataset.NON_TOXIC)
+    PostgresSplitRepository(engine).assign({first: Split.TRAIN, second: Split.TRAIN})
+    clause = PostgresDetectionRepository(engine).documents_in_split(Split.TRAIN)[0].clauses[0]
+    assert clause.clause_id is not None
+    PostgresToxicityRepository(engine).save(
+        [_assessment(clause.clause_id, AssessmentSource.RULES, ToxicityType.LEGALLY_TOXIC, 80)]
+    )
+    queries = PostgresApiQueries(engine)
+
+    by_search, _ = queries.list_documents(DocumentFilter(search="c1."), limit=10, offset=0)
+    by_level, _ = queries.list_documents(DocumentFilter(level_min=50), limit=10, offset=0)
+    sorted_desc, _ = queries.list_documents(
+        DocumentFilter(sort="max_level", order="desc"), limit=10, offset=0
+    )
+
+    assert [d.document_id for d in by_search] == [first]
+    assert [d.document_id for d in by_level] == [first]
+    assert sorted_desc[0].document_id == first
+
+
 def test_health_probe_reports_ok_on_a_reachable_database(engine: Engine) -> None:
     assert PostgresHealthProbe(engine).database_status() == "ok"

@@ -21,6 +21,9 @@ class Settings(BaseSettings):
     groq_structured_mode: Literal["json_schema", "json_object"] = "json_object"
     groq_max_retries: int = 5
     groq_tokens_per_minute: int = 6000
+    # Écart minimal entre deux appels : protège d'une limite serveur en requêtes/minute,
+    # non surveillée par le plafond de jetons seul.
+    groq_min_interval_seconds: float = 2.0
     llm_max_calls_per_run: int = 200
     llm_token_budget: int = 150_000
     llm_cache_dir: Path = Path("data/llm_cache")
@@ -44,6 +47,9 @@ class Settings(BaseSettings):
     shortcut_max_accuracy: float = 0.75
     # TODO(M15) : le seuil de verdict est choisi sur `dev`, jamais sur `test`.
     verdict_threshold_level: int = 50
+    # Écart (en points) à partir duquel deux méthodes d'accord sur le type comptent comme
+    # désaccord ; au-delà, un type différent suffit déjà. À calibrer par l'équipe.
+    disagreement_min_gap: int = 20
     classifier_threshold: float = 0.5
     classifier_regularization: float = 1.0
     classifier_cv_folds: int = 5
@@ -52,6 +58,7 @@ class Settings(BaseSettings):
     fewshot_k: int = 4
     fewshot_leak_similarity: float = 0.8
     evaluation_min_precision: float = 0.7
+    evaluation_bootstrap_resamples: int = 1000
     dwh_schema: str = "dwh"
     cors_origins: Annotated[list[str], NoDecode] = []
     embedding_model: str = "intfloat/multilingual-e5-base"
