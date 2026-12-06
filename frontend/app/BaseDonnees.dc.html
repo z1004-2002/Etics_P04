@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETICS — Base de données</title>
+<style>
+:root{--bg:#F4F8FB;--ink:#12222E;--muted:#4A5B68;--line:#D6E2EA;--blue:#0A6E96;--pink:#EC3A82}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
+.brand{text-decoration:none;display:flex;flex-direction:column}
+.brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+nav a:hover{color:var(--ink)}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
+main{max-width:1200px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
+.lead{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:760px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h2{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px}
+.card .entity{margin:2px 0 10px;font-size:12px;color:var(--muted)}
+.card ul{margin:0;padding:0;list-style:none;font-size:12px;line-height:1.7;color:#27404F}
+.card .pk{color:var(--blue);font-weight:600}
+.note{font-size:12px;color:var(--muted)}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<nav aria-label="Navigation principale">
+<a href="Main.dc.html">Documents</a>
+<a href="Desaccords.dc.html">Désaccords</a>
+<a href="Metriques.dc.html">Métriques</a>
+<a href="Assistant.dc.html">Assistant IA</a>
+<a href="BaseDonnees.dc.html" aria-current="page">Données</a>
+<a href="Import.dc.html">Import</a>
+</nav>
+</div></header>
+
+<main>
+<div>
+<h1>Schéma de la base</h1>
+<p class="lead">Référence statique des tables PostgreSQL (Annexe A.1 du cahier des charges). Cet écran ne fait pas d'appel à l'API : c'est une documentation, pas une vue sur les données réelles.</p>
+</div>
+
+<div class="grid">
+<div class="card">
+<h2>document</h2>
+<p class="entity">Document</p>
+<ul><li><span class="pk">document_id</span> (PK)</li><li>filename, source_url, sha256 (UNIQUE)</li><li>origine, label_dataset, label_source, group_id</li><li>contract_type, file_format, nb_pages, ocr_used</li><li>text_clean, split, collected_at</li></ul>
+</div>
+<div class="card">
+<h2>clause</h2>
+<p class="entity">Clause</p>
+<ul><li><span class="pk">clause_id</span> (PK) · document_id (FK)</li><li>position, title, text, theme</li><li>type_clause (non_concurrence, mobilite, …)</li><li>page, details (JSON)</li></ul>
+</div>
+<div class="card">
+<h2>contrat</h2>
+<p class="entity">Contract</p>
+<ul><li><span class="pk">contrat_id</span> (PK) · document_id (FK, UNIQUE)</li><li>employeur_nom/secteur/taille/region, intitule_poste</li><li>essai_duree_jours, preavis_jours, duree_hebdo_h, jours_conges</li><li>salaire_base_brut_mensuel_tp, taux_horaire_brut, ratio_smic, statut_chiffrage</li><li>completude_pct, details (JSON)</li></ul>
+</div>
+<div class="card">
+<h2>toxicite</h2>
+<p class="entity">ToxicityAssessment</p>
+<ul><li><span class="pk">toxicite_id</span> (PK) · clause_id (FK)</li><li>source, modele, prompt_version</li><li>toxicity_type, level_pct (0–100), justification</li><li>sources_citees, is_gold, annotateur, date</li><li>UNIQUE (clause_id, source, modele, prompt_version)</li></ul>
+</div>
+<div class="card">
+<h2>reference_juridique</h2>
+<p class="entity">LegalReference</p>
+<ul><li><span class="pk">ref_id</span> (PK)</li><li>type (article / valeur), nom, texte</li><li>valeur, unite, date_debut, date_fin</li><li>source_url, vector_id</li></ul>
+</div>
+<div class="card">
+<h2>controle_qualite</h2>
+<p class="entity">QualityCheck</p>
+<ul><li><span class="pk">controle_id</span> (PK)</li><li>entite, entite_id, dimension</li><li>regle, severite, message, date</li></ul>
+</div>
+<div class="card">
+<h2>v_verdict_document <span class="entity" style="display:inline">(vue)</span></h2>
+<ul><li>document_id, label_dataset, source</li><li>nb_clauses, nb_clauses_toxiques</li><li>niveau_max, niveau_moyen, type_verdict</li></ul>
+</div>
+</div>
+<p class="note">Contraintes : clés étrangères avec suppression en cascade, CHECK sur les énumérations et sur level_pct (0–100), index sur les clés étrangères.</p>
+</main>
+</body>
+</html>

@@ -78,12 +78,14 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics dataset shortcuts` | classifieur de référence (longueur, origine, type) : alerte si le dossier se devine sans lire le contrat | M13 |
 | `etics review export [--n 50] [--seed] [--output] [--force]` | exporte des clauses signalées à relire (CSV, sans étiquette de dossier) | M13 |
 | `etics review import <csv> [--annotator]` | réimporte les corrections (`annotation`, `is_gold`), sans écrasement | M13 |
+| `etics chat ask "<question>" [--document ID] [--dry-run]` | chatbot ancré (document ou droit du travail), citations vérifiées | M19 |
 | `etics detect --method … --split … [--dry-run] [--max-clauses N]` | détection (règles, embeddings, LLM) sur un seul split | M8 |
 | `etics train-classifier` | entraîne le classifieur de niveau 2 sur `train` uniquement | M8 |
 | `etics load-warehouse` | recharge l'entrepôt en étoile (schéma `dwh`) depuis la base | M9 |
 | `etics evaluate --split dev\|test [--confirm-test]` | métriques au niveau document, seuil choisi sur `dev` | M9 |
 | `make api` | API HTTP FastAPI sur http://localhost:8001 (`/docs` = Swagger) | M10 |
 | `make openapi` | exporte le contrat dans `docs/openapi.json` | M10 |
+| `make ui` | API + front branché (`frontend/app/`) sur http://localhost:8000, même origine | M18 |
 
 ## Avancement
 
@@ -104,7 +106,9 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M12 | calibrage de l'extraction : rapport qualité agrégé, feuille de vérification manuelle, exactitude par champ | fait (prompt v2 après première mesure) |
 | M13 | étiquettes, quasi-doublons, découpage groupé, contrôle de raccourcis, relecture facultative | fait |
 | M14 | référentiel juridique complet, valeurs de référence sourcées, `etics recompute-ratios` | fait |
-| M16 | API étendue (filtres, tri, désaccords, stats, export CSV) d'après l'export du front (`frontend/design/`) | fait (API) ; intégration front = M18 |
+| M16 | API étendue (filtres, tri, désaccords, stats, export CSV) d'après l'export du front (`frontend/design/`) | fait |
+| M19 | Chatbot ancré (`AskQuestion`, `POST /api/v1/chat`, `etics chat ask`), citations vérifiées par le code | fait |
+| M18 | Front branché sur l'API (`frontend/app/`), `make ui` sur http://localhost:8000, test de fumée et test de contrat | fait |
 
 ## Extraction et anonymisation (M4)
 
@@ -169,9 +173,9 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 - Les taux de clauses signalées par type de clause sont **descriptifs** : aucune justesse au niveau clause n'est calculée.
 - Dans l'entrepôt, `is_toxique_pred` signifie « au moins une clause non saine » (sans seuil) ; les métriques avec seuil viennent de `etics evaluate`.
 
-## API HTTP (M10, étendue en M16)
+## API HTTP (M10, étendue en M16 et M19)
 
-`make api` lance l'API sur http://localhost:8001 ; Swagger sur `/docs`, contrat dans `docs/openapi.json` (`make openapi`). Elle est distincte de l'aperçu visuel (`make ui`, port 8080).
+`make api` lance l'API seule sur http://localhost:8001 ; Swagger sur `/docs`, contrat dans `docs/openapi.json` (`make openapi`). `make ui` lance la même API avec le front branché (`frontend/app/`) sur http://localhost:8000, même origine (voir « Front branché », M18).
 
 | Route | Rôle |
 |---|---|
@@ -184,10 +188,25 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 | `GET /api/v1/disagreements?unverified_only=&limit=&offset=` | clauses où les méthodes divergent, non vérifiées d'abord puis par écart décroissant (M16) |
 | `GET /api/v1/disagreements/export.csv` | export CSV des désaccords (M16) |
 | `GET /api/v1/metrics?split=` | métriques au niveau document avec IC95 %, coût par méthode et listes à relire (`confirm_test=true` pour `test`) |
+| `POST /api/v1/chat` | chatbot ancré (document ou droit du travail), sans état serveur, citations vérifiées (M19) |
 | `POST /api/v1/documents?filename=&mode=reel\|simulation&analyze=true` | import (corps brut du fichier) puis ingestion |
 | `GET /api/v1/health` | base et limites LLM configurées |
 
-Erreurs : `{"error": {"code": "...", "message": "..."}}`. Les résultats portent `source`, `modele`, `prompt_version`. CORS : `CORS_ORIGINS` (vide = désactivé). `POST /chat` viendra avec M19. Guide détaillé : [docs/api.md](docs/api.md).
+Erreurs : `{"error": {"code": "...", "message": "..."}}`. Les résultats portent `source`, `modele`, `prompt_version`. CORS : `CORS_ORIGINS` (vide = désactivé). Guide détaillé : [docs/api.md](docs/api.md).
+
+## Chatbot ancré (M19)
+
+```bash
+etics chat ask "Quelle est la durée de la période d'essai ?" --document 5 --dry-run
+etics chat ask "Quelle est la durée de la période d'essai ?" --document 5
+etics chat ask "Que dit le Code du travail sur le préavis ?"   # sans --document : scope « droit »
+```
+
+- Avec `--document ID` : contexte = clauses les plus proches de la question (e5) + champs du contrat (jamais `label_dataset`, qui est une donnée d'évaluation). Sans `--document` : contexte = articles du référentiel juridique — **nécessite d'avoir lancé `etics reference load` au préalable** (M7) ; sans article indexé, `answerable=false` sans appel au LLM.
+- Toute citation (`{kind, id}`) est vérifiée contre le contexte réellement fourni ; une citation invalide déclenche une réparation, sinon la réponse devient « je ne peux pas répondre de façon fiable ».
+- Sans source pertinente (score sous `CHAT_MIN_RETRIEVAL_SCORE`), aucun appel au LLM. Une réponse acceptée porte toujours la mention fixe « Information, pas un avis juridique. ».
+- **Sans état serveur** : l'historique (`CHAT_MAX_HISTORY_TURNS` derniers tours) est renvoyé par l'appelant à chaque appel ; rien n'est stocké côté serveur hors le journal des jetons (`token_usage.jsonl`, sans texte de contrat).
+- Modèle : `GROQ_MODEL_CHAT` (défaut `openai/gpt-oss-20b`), sortie structurée (`temperature=0`, sans streaming), mêmes plafonds de sobriété que l'extraction/détection.
 
 ## Calibrage de l'extraction (M12)
 
@@ -227,10 +246,21 @@ Les nombres sont comparés par valeur (35 = 35,0), les textes sans tenir compte 
 - Aucun seuil légal en dur : tout vient d'une donnée de référence sourcée ou d'un paramètre.
 - `data/`, `dataset/`, `legal/` et `.env` ne sont jamais commités.
 
-## Aperçu visuel du front (sans API)
+## Front branché (M18)
 
-`make ui` sert les écrans de l'export Claude Design (`frontend/design/`, jamais modifié) tels quels, avec leur propre navigation, sur http://localhost:8080 (`/` = liste des documents ; `Desaccords.dc.html`, `Metriques.dc.html`, `DroitTravail.dc.html`, `Import.dc.html`, `BaseDonnees.dc.html`…). Les données affichées sont celles de la maquette : le branchement à `/api/v1` viendra avec M10 et M18.
+L'équipe dépose l'export Claude Design dans `frontend/design/` (copie brute, jamais modifiée). `frontend/app/` en est la version branchée sur l'API : même apparence, mais les données viennent de `/api/v1` via un unique client (`frontend/app/api.js`, URL de base configurable par `window.ETICS_API_BASE`, même origine par défaut donc sans CORS). Aucune logique métier côté front (pas de seuil, de calcul de salaire ni de verdict) ; HTML/CSS/JS statique, sans étape de build.
 
-### Analyse d'un nouveau document
+`make ui` sert l'API **et** `frontend/app/` sur http://localhost:8000 (`StaticFiles` monté sur `/`, après les routes `/api/v1/*` qui restent prioritaires) :
 
-La page Import de l'aperçu (`make ui`) analyse un fichier déposé : `POST /upload` le range dans `dataset/new` (`DATASET_DIR` + `NEW_DOCUMENTS_SUBDIR`, taille maximale `UPLOAD_MAX_MB`) pour que l'analyse puisse le lire, puis `POST /analyze` lance l'ingestion (texte anonymisé → extraction par le LLM → contrôle qualité → chargement en base). Il faut `DATABASE_URL`, `GROQ_API_KEY` et un modèle disponible (`LLM_BACKEND=stub` pour essayer sans Groq). Un contenu identique n'est ni dupliqué ni réanalysé ; étiquette `NULL` (dossier parent inconnu). La détection de toxicité (M8) n'existe pas encore : l'analyse produit clauses, champs du contrat et contrôles qualité. Le mode « Simulation » contrôle le format et la taille sans rien écrire.
+- `Main.dc.html` (`/`) : liste des documents, filtres, statistiques, export CSV.
+- `Document.dc.html` : clauses d'un document, filtre par méthode, **correction humaine d'une clause** (`POST /api/v1/clauses/{id}/review`) — chaque correction est une nouvelle ligne `annotation`, jamais un écrasement.
+- `Fiche.dc.html` : contrat structuré (salaire normalisé, ratio SMIC, statut de chiffrage).
+- `Desaccords.dc.html` : clauses où les méthodes divergent, à relire en priorité.
+- `Metriques.dc.html` : métriques au niveau document avec IC95 %.
+- `Assistant.dc.html` : panneau de chat branché sur `POST /api/v1/chat`, citations cliquables vers la clause ou l'article, historique tronqué côté front (jamais stocké côté serveur).
+- `BaseDonnees.dc.html` : référence statique du schéma (Annexe A.1 du cahier) ; aucun appel API.
+- `Import.dc.html` : dépôt d'un contrat, analyse via `POST /api/v1/documents`.
+
+Tests : fumée (`GET /` et `GET /api/v1/health`, `tests/unit/interfaces/test_ui_app.py`) et contrat (`tests/unit/interfaces/test_api_contract.py` : tous les chemins utilisés par `api.js` existent dans `docs/openapi.json`).
+
+L'ancien aperçu de l'export brut (`etics.interfaces.api.visual_app`, sans API réelle) n'est plus exposé par `make` ; son code et ses tests restent pour mémoire.

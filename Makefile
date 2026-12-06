@@ -36,4 +36,4 @@ openapi:
 	$(PY) -m etics.interfaces.api.openapi
 
 ui:
-	$(BIN)/uvicorn --factory etics.interfaces.api.visual_app:create_visual_app --port 8080
+	$(BIN)/uvicorn --factory etics.interfaces.api.ui_app:create_ui_app --port 8000

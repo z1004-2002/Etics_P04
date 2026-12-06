@@ -46,7 +46,6 @@ select,input[type=text]{min-height:44px;border:1px solid var(--field);border-rad
 .cites{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .cite{min-height:32px;border:1px solid var(--blue);color:var(--blue);background:#fff;border-radius:999px;padding:0 12px;font-size:12px;font-weight:600;cursor:pointer}
 .cite:hover{background:var(--blue);color:#fff}
-.legal{display:block;margin-top:8px;font-size:12px;color:var(--muted)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{min-height:36px;border:1px solid var(--field);background:#fff;border-radius:999px;padding:0 14px;font-size:13px;cursor:pointer;font-family:inherit}
 .chip:hover{border-color:var(--blue);color:var(--blue)}
@@ -69,13 +68,13 @@ form input{flex:1}
 <a href="BaseDonnees.dc.html">Données</a>
 <a href="Import.dc.html">Import</a>
 </nav>
-<span class="pill">Données d'exemple · assistant non connecté</span>
+<span class="pill" id="status-pill">Connexion…</span>
 </div></header>
 
 <main>
 <div>
 <h1>Assistant IA</h1>
-<p class="lead">Posez vos questions sur un seul contrat ; les réponses citent leurs sources.</p>
+<p class="lead">Posez vos questions sur un seul contrat ; les réponses citent leurs sources. Information, pas un avis juridique.</p>
 </div>
 
 <div class="layout">
@@ -83,7 +82,7 @@ form input{flex:1}
 <label class="sel">Contrat ouvert
 <select id="doc"></select></label>
 <h2 style="margin-top:16px">Champs extraits</h2>
-<dl class="fields" id="fields"></dl>
+<div id="f-contrat"><dl class="fields" id="fields"></dl></div>
 <h2 style="margin-top:16px">Clauses</h2>
 <div id="clauses"></div>
 </section>
@@ -97,10 +96,11 @@ form input{flex:1}
 </div>
 </main>
 
+<script src="api.js"></script>
 <script>
-// Démonstration sans serveur : contrats fictifs et réponses locales.
-// TODO(M18/M19) : remplacer `answer()` par un appel à POST /api/v1/chat (la vérification des
-// citations et la décision de répondre appartiennent au serveur, pas à cette page).
+// Démonstration hors-ligne (aucun document choisi encore) : deux contrats fictifs, pour montrer
+// l'interface avant le premier chargement réel. Dès qu'un vrai document est choisi, tout passe
+// par window.EticsApi (liste, détail, et POST /api/v1/chat pour les réponses).
 const DOCS = {
   demo_cdi_001: {
     label: "demo_cdi_001 · CDI",
@@ -114,11 +114,11 @@ const DOCS = {
       ["conges", "Congés payés", "25 jours ouvrés"]
     ],
     clauses: [
-      {id: "C1", title: "Fonctions", text: "Le salarié est engagé en qualité de chargé de projet et exerce ses fonctions au siège de la société.", flag: null},
-      {id: "C2", title: "Période d'essai", text: "Le contrat est soumis à une période d'essai de deux mois, renouvelable une fois d'un commun accord.", flag: null},
-      {id: "C3", title: "Rémunération", text: "Le salarié perçoit une rémunération brute mensuelle de 2 100 euros pour 35 heures par semaine.", flag: null},
-      {id: "C4", title: "Non-concurrence", text: "Pendant 24 mois après la rupture du contrat, le salarié s'interdit de travailler pour tout concurrent en France, sans contrepartie financière.", flag: ["toxique juridiquement", 82]},
-      {id: "C5", title: "Mobilité", text: "L'employeur peut modifier le lieu de travail du salarié, sans son accord, sur l'ensemble du territoire.", flag: ["toxique moralement", 55]}
+      {id: "C1", title: "Fonctions", text: "Le salarié est engagé en qualité de chargé de projet et exerce ses fonctions au siège de la société.", badge: null},
+      {id: "C2", title: "Période d'essai", text: "Le contrat est soumis à une période d'essai de deux mois, renouvelable une fois d'un commun accord.", badge: null},
+      {id: "C3", title: "Rémunération", text: "Le salarié perçoit une rémunération brute mensuelle de 2 100 euros pour 35 heures par semaine.", badge: null},
+      {id: "C4", title: "Non-concurrence", text: "Pendant 24 mois après la rupture du contrat, le salarié s'interdit de travailler pour tout concurrent en France, sans contrepartie financière.", badge: {ok: false, text: "Toxique juridiquement · 82 %"}},
+      {id: "C5", title: "Mobilité", text: "L'employeur peut modifier le lieu de travail du salarié, sans son accord, sur l'ensemble du territoire.", badge: {ok: false, text: "Toxique moralement · 55 %"}}
     ]
   },
   demo_cdd_002: {
@@ -133,32 +133,21 @@ const DOCS = {
       ["conges", "Congés payés", "non précisés"]
     ],
     clauses: [
-      {id: "C1", title: "Objet", text: "Contrat à durée déterminée de six mois pour faire face à un accroissement temporaire d'activité.", flag: null},
-      {id: "C2", title: "Horaires", text: "Le salarié travaille 28 heures par semaine, réparties du lundi au jeudi.", flag: null},
-      {id: "C3", title: "Confidentialité", text: "Le salarié s'engage à ne divulguer aucune information interne de l'entreprise, pendant et après le contrat, sans limite de durée.", flag: ["toxique moralement", 40]}
+      {id: "C1", title: "Objet", text: "Contrat à durée déterminée de six mois pour faire face à un accroissement temporaire d'activité.", badge: null},
+      {id: "C2", title: "Horaires", text: "Le salarié travaille 28 heures par semaine, réparties du lundi au jeudi.", badge: null},
+      {id: "C3", title: "Confidentialité", text: "Le salarié s'engage à ne divulguer aucune information interne de l'entreprise, pendant et après le contrat, sans limite de durée.", badge: {ok: false, text: "Toxique moralement · 40 %"}}
     ]
   }
 };
 
-const TOPICS = [
-  {words: ["essai"], field: "essai", clause: "Période d'essai"},
-  {words: ["salaire", "remuneration", "paye", "paie", "brut", "euros"], field: "salaire", clause: "Rémunération"},
-  {words: ["preavis"], field: "preavis"},
-  {words: ["conge", "conges", "vacances"], field: "conges"},
-  {words: ["heure", "heures", "hebdomadaire", "horaire", "horaires", "semaine"], field: "duree"},
-  {words: ["employeur", "societe", "entreprise"], field: "employeur"},
-  {words: ["poste", "fonction", "fonctions", "metier"], field: "poste", clause: "Fonctions"},
-  {words: ["concurrence"], clause: "Non-concurrence"},
-  {words: ["mobilite", "lieu", "deplacer", "muter", "mutation"], clause: "Mobilité"},
-  {words: ["confidentialite", "confidentiel", "divulguer"], clause: "Confidentialité"}
-];
-const FLAG_WORDS = ["signale", "signalee", "signalees", "toxique", "toxiques", "risque", "probleme", "problematique", "abusive", "abusif", "attention"];
-const SUGGESTIONS = ["Quelle est la durée de la période d'essai ?", "Quelles clauses sont signalées ?", "Quel est le salaire ?", "Quel est le préavis ?"];
-const LEGAL_NOTICE = "Réponse fondée sur ce contrat uniquement ; ce n'est pas un avis juridique.";
+const LABELS = {saine: "Saine", toxique_moralement: "Toxique moralement", toxique_juridiquement: "Toxique juridiquement"};
+const SUGGESTIONS = ["Quelle est la durée de la période d'essai ?", "Quelles clauses sont signalées ?", "Quel est le salaire ?", "Que dit le Code du travail sur la période d'essai ?"];
+const HISTORY_MAX_TURNS = 12;
 
 const $ = (id) => document.getElementById(id);
-const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-let current = null;
+let current = null;   // clé du <select> : une clé de DOCS, ou "db:<id>"
+let realDoc = null;    // document chargé depuis l'API pour la clé "db:<id>" courante
+let history = [];      // tours {role, content} ; jamais stockés côté serveur
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -167,18 +156,21 @@ function el(tag, attrs = {}, ...children) {
   return node;
 }
 
+function activeDoc() {
+  return current.startsWith("db:") ? realDoc : DOCS[current];
+}
+
 function renderDocument() {
-  const doc = DOCS[current];
+  const doc = activeDoc();
   const fields = $("fields"); fields.replaceChildren();
+  if (!doc) return;
   for (const [id, label, value] of doc.fields) {
-    const box = el("div", {class: "field", id: "f-" + id}, el("dt", {}, label), el("dd", {}, value));
-    fields.append(box);
+    fields.append(el("div", {class: "field", id: "f-" + id}, el("dt", {}, label), el("dd", {}, value)));
   }
   const clauses = $("clauses"); clauses.replaceChildren();
   for (const c of doc.clauses) {
-    const title = el("h3", {}, c.id + " · " + c.title);
-    if (doc.real) title.append(el("span", {class: "tag ok"}, "détection non disponible"));
-    else title.append(c.flag ? el("span", {class: "tag"}, c.flag[0] + " · " + c.flag[1] + " %") : el("span", {class: "tag ok"}, "non signalée"));
+    const title = el("h3", {}, c.title);
+    if (c.badge) title.append(el("span", {class: "tag" + (c.badge.ok ? " ok" : "")}, c.badge.text));
     clauses.append(el("article", {class: "clause", id: "c-" + c.id}, title, el("p", {}, c.text)));
   }
 }
@@ -191,68 +183,50 @@ function highlight(kind, id) {
   target.scrollIntoView({behavior: "smooth", block: "center"});
 }
 
-const STOPWORDS = new Set(["quelle", "quelles", "quel", "quels", "dans", "pour", "avec", "cette", "cela", "sont", "contrat", "document", "clause", "clauses", "dire", "parle", "selon", "comment", "combien", "faut", "peut", "doit", "fait", "elle", "elles", "leur", "leurs", "vous", "nous", "tout", "tous", "plus", "moins"]);
-
-// Recherche par mots communs : au plus trois clauses, aucune si rien ne correspond.
-function searchClauses(doc, tokens) {
-  const words = tokens.filter((t) => t.length >= 4 && !STOPWORDS.has(t));
-  return doc.clauses
-    .map((c) => ({c, score: words.filter((w) => norm(c.text + " " + c.title).includes(w)).length}))
-    .filter((x) => x.score > 0).sort((a, b) => b.score - a.score).slice(0, 3).map((x) => x.c);
-}
-
-function answer(question) {
-  const doc = DOCS[current];
-  const tokens = norm(question).split(/[^a-z0-9]+/).filter(Boolean);
-  const topics = TOPICS.filter((t) => t.words.some((w) => tokens.includes(w)));
-  const asksFlags = tokens.some((t) => FLAG_WORDS.includes(t));
-  const cites = []; const lines = [];
-  for (const t of topics) {
-    const f = t.field && doc.fields.find((x) => x[0] === t.field);
-    const c = t.clause && doc.clauses.find((x) => norm(x.title) === norm(t.clause));
-    if (f) { lines.push(f[1] + " : " + f[2] + "."); cites.push(["field", f[0], f[1]]); }
-    if (c) { lines.push("Clause " + c.id + " : « " + c.text + " »"); cites.push(["clause", c.id, "Clause " + c.id]); }
-  }
-  if (doc.real) {
-    if (asksFlags) lines.push("La détection de clauses toxiques n'est pas encore disponible : je ne peux pas dire quelles clauses de ce document sont signalées.");
-    for (const c of searchClauses(doc, tokens)) {
-      if (!cites.some((x) => x[1] === c.id)) { lines.push("Clause " + c.id + " : « " + c.text + " »"); cites.push(["clause", c.id, "Clause " + c.id]); }
-    }
-  } else if (asksFlags) {
-    const flagged = doc.clauses.filter((c) => c.flag);
-    if (!flagged.length) lines.push("Aucune clause de ce contrat n'est signalée par les détections.");
-    for (const c of flagged) { lines.push(c.id + " (" + c.title + ") : " + c.flag[0] + ", niveau " + c.flag[1] + " %."); cites.push(["clause", c.id, "Clause " + c.id]); }
-  }
-  if (!lines.length) return {answerable: false, text: "Je ne peux pas répondre de façon fiable : cette question ne porte pas sur un élément de ce contrat (clauses, champs extraits, détections).", cites: []};
-  return {answerable: true, text: lines.join("\n"), cites};
+function citeLabel(c) {
+  if (c.kind === "clause") return "Clause " + c.id;
+  if (c.kind === "field") return "Champs extraits";
+  if (c.kind === "article") return "Article " + c.id;
+  return c.kind + " " + c.id;
 }
 
 function addMessage(role, text, cites = [], refuse = false) {
   const box = el("div", {class: "msg " + role + (refuse ? " refuse" : "")}, text);
-  if (role === "bot") {
-    if (cites.length) {
-      const wrap = el("div", {class: "cites"});
-      for (const [kind, id, label] of cites) {
-        const b = el("button", {class: "cite", type: "button"}, label);
-        b.addEventListener("click", () => highlight(kind, id));
-        wrap.append(b);
-      }
-      box.append(wrap);
+  if (role === "bot" && cites.length) {
+    const wrap = el("div", {class: "cites"});
+    for (const c of cites) {
+      const b = el("button", {class: "cite", type: "button"}, citeLabel(c));
+      b.addEventListener("click", () => highlight(c.kind, c.id));
+      wrap.append(b);
     }
-    box.append(el("small", {class: "legal"}, LEGAL_NOTICE));
+    box.append(wrap);
   }
   $("log").append(box);
   $("log").scrollTop = $("log").scrollHeight;
 }
 
-function ask(question) {
+function docId() {
+  return current.startsWith("db:") ? Number(current.slice(3)) : undefined;
+}
+
+async function ask(question) {
   const q = question.trim(); if (!q) return;
   addMessage("user", q);
-  const r = answer(q);
-  addMessage("bot", r.text, r.cites, !r.answerable);
+  const turnsSoFar = history.slice(-HISTORY_MAX_TURNS);
+  history.push({role: "user", content: q});
+  try {
+    const body = await window.EticsApi.chat({question: q, document_id: docId(), history: turnsSoFar});
+    history.push({role: "assistant", content: body.answer});
+    history = history.slice(-HISTORY_MAX_TURNS);
+    addMessage("bot", body.answer, body.citations, !body.answerable);
+  } catch (e) {
+    history.pop();
+    addMessage("bot", "Le serveur est injoignable : " + e.message, [], true);
+  }
 }
 
 function resetChat() {
+  history = [];
   $("log").replaceChildren();
   document.querySelectorAll(".hit").forEach((n) => n.classList.remove("hit"));
   addMessage("bot", "Bonjour. Je réponds aux questions sur le contrat ouvert à gauche, en citant les clauses et champs utilisés.");
@@ -266,13 +240,16 @@ function duration(contract, daysKey, rawKey) {
   return contract[daysKey] === null || contract[daysKey] === undefined ? "non précisé" : contract[daysKey] + " jours";
 }
 
-// Convertit un document analysé (API) en structure d'affichage ; aucune valeur n'est devinée.
-function fromApi(data) {
-  const c = data.contract || {};
+function bestAssessment(clause) {
+  return clause.assessments.filter((a) => a.source !== "annotation").sort((a, b) => b.level - a.level)[0];
+}
+
+// Convertit document + clauses (API) en structure d'affichage ; aucune valeur n'est devinée.
+function fromApi(doc, clauses) {
+  const c = doc.contract || {};
   const pay = c.monthly_gross_full_time;
   return {
-    real: true,
-    label: "Analysé · " + data.filename + " (n° " + data.id + ")",
+    label: "Analysé · " + doc.filename + " (n° " + doc.id + ")",
     fields: [
       ["employeur", "Employeur", missing(c.employer_name)],
       ["poste", "Poste", missing(c.job_title)],
@@ -282,37 +259,46 @@ function fromApi(data) {
       ["salaire", "Salaire", pay === null || pay === undefined ? "non chiffré (" + missing(c.chiffrage_status) + ")" : pay + " € brut / mois (temps plein)"],
       ["conges", "Congés payés", c.paid_leave_days === null || c.paid_leave_days === undefined ? "non précisés" : c.paid_leave_days + " jours"]
     ],
-    clauses: data.clauses.map((x) => ({id: "C" + x.position, title: x.title || "Clause " + x.position, text: x.text}))
+    clauses: clauses.map((x) => {
+      const best = bestAssessment(x);
+      return {
+        id: String(x.id),
+        title: x.title || "Clause " + x.position,
+        text: x.text,
+        badge: best ? {ok: best.toxicity_type === "saine", text: LABELS[best.toxicity_type] + " · " + best.level + " %"} : null
+      };
+    })
   };
 }
 
 async function loadAnalyzed(select, wantedId) {
   try {
-    const list = await (await fetch("/api/v1/documents")).json();
-    if (!Array.isArray(list)) return;
-    for (const d of list) select.append(el("option", {value: "db:" + d.id}, "Analysé · " + d.filename + " (n° " + d.id + ")"));
+    const body = await window.EticsApi.listDocuments({limit: 100});
+    for (const d of body.items) select.append(el("option", {value: "db:" + d.id}, "Analysé · " + d.filename + " (n° " + d.id + ")"));
+    $("status-pill").textContent = "Connecté à l'API";
     if (wantedId) { select.value = "db:" + wantedId; await choose(select.value); }
-  } catch (e) { /* l'aperçu reste utilisable avec les contrats d'exemple */ }
+  } catch (e) {
+    $("status-pill").textContent = "API indisponible";
+  }
 }
 
 async function choose(key) {
-  if (key.startsWith("db:") && !DOCS[key]) {
-    const response = await fetch("/api/v1/documents/" + key.slice(3));
-    if (!response.ok) return;
-    DOCS[key] = fromApi(await response.json());
+  current = key;
+  if (key.startsWith("db:")) {
+    const id = key.slice(3);
+    const [doc, clauses] = await Promise.all([window.EticsApi.getDocument(id), window.EticsApi.getClauses(id)]);
+    realDoc = fromApi(doc, clauses);
   }
-  current = key; renderDocument(); resetChat();
+  renderDocument(); resetChat();
 }
 
 function init() {
   const select = $("doc");
   for (const [id, d] of Object.entries(DOCS)) select.append(el("option", {value: id}, d.label));
-  const params = new URLSearchParams(location.search);
-  const wanted = params.get("document");
-  current = wanted && DOCS[wanted] ? wanted : Object.keys(DOCS)[0];
+  current = Object.keys(DOCS)[0];
   select.value = current;
   select.addEventListener("change", () => choose(select.value));
-  loadAnalyzed(select, params.get("document_id"));
+  loadAnalyzed(select, new URLSearchParams(location.search).get("document_id"));
   for (const s of SUGGESTIONS) {
     const b = el("button", {class: "chip", type: "button"}, s);
     b.addEventListener("click", () => ask(s));

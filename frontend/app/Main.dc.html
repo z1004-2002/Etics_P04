@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETICS — Documents</title>
+<style>
+:root{--bg:#F4F8FB;--ink:#12222E;--muted:#4A5B68;--line:#D6E2EA;--field:#B9C9D4;--blue:#0A6E96;--pink:#EC3A82;--green:#1E7A46;--red:#B42318}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
+.brand{text-decoration:none;display:flex;flex-direction:column}
+.brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+nav a:hover{color:var(--ink)}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
+main{max-width:1440px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:22px}
+h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
+.lead{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:760px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:900px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.tile b{display:block;font-family:"Exo 2",Inter,sans-serif;font-size:26px}
+.tile span{font-size:13px;color:var(--muted)}
+.filters{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+.filters label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted)}
+.filters select,.filters input[type=text]{min-height:40px;border:1px solid var(--field);border-radius:8px;padding:0 10px;font-size:14px;font-family:inherit;color:var(--ink);background:#fff}
+.chk{flex-direction:row!important;align-items:center;gap:6px!important}
+.chk input{width:18px;height:18px;accent-color:var(--blue)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{padding:10px 12px;font-size:13px;text-align:left;border-bottom:1px solid #EEF3F6}
+th{color:var(--muted);font-weight:600;background:#FAFCFD}
+th button{background:none;border:0;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;padding:0}
+tbody tr:hover{background:#FAFCFD}
+.name{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.badge{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;border:1px solid}
+.b-toxique{color:var(--red);background:#FDE7E4;border-color:#F4A9A0}
+.b-non_toxique{color:var(--green);background:#E6F4EA;border-color:#9FD3B0}
+.mismatch{color:var(--red);font-weight:700;margin-left:4px}
+.pager{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
+.pager button{min-height:36px;padding:0 14px;border:1px solid var(--field);background:#fff;border-radius:8px;cursor:pointer;font-family:inherit}
+.pager button:disabled{opacity:.4;cursor:not-allowed}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:14px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<nav aria-label="Navigation principale">
+<a href="Main.dc.html" aria-current="page">Documents</a>
+<a href="Desaccords.dc.html">Désaccords</a>
+<a href="Metriques.dc.html">Métriques</a>
+<a href="Assistant.dc.html">Assistant IA</a>
+<a href="BaseDonnees.dc.html">Données</a>
+<a href="Import.dc.html">Import</a>
+</nav>
+</div></header>
+
+<main>
+<div>
+<h1>Documents</h1>
+<p class="lead">L'étiquette du dossier (toxique / non toxique) concerne le document entier, pas les clauses. Les verdicts affichés viennent de l'API.</p>
+</div>
+
+<div class="tiles" id="tiles"></div>
+
+<form class="filters" id="filters">
+<label>Recherche<input type="text" id="f-search" placeholder="nom de fichier…"></label>
+<label>Type de contrat<select id="f-type"><option value="">Tous</option><option>CDI</option><option>CDD</option><option value="stage">Stage</option><option value="alternance">Alternance</option><option value="temps_partiel">Temps partiel</option></select></label>
+<label>Split<select id="f-split"><option value="">Tous</option><option value="train">train</option><option value="dev">dev</option><option value="test">test</option></select></label>
+<label>Origine<select id="f-origine"><option value="">Toutes</option><option value="reel">Réel</option><option value="modele">Modèle</option><option value="genere">Généré</option></select></label>
+<label>Niveau<select id="f-level"><option value="">Tous</option><option value="0-30">0–30 %</option><option value="31-70">31–70 %</option><option value="71-100">71–100 %</option></select></label>
+<label>Verdict<select id="f-verdict"><option value="">Tous</option><option value="saine">Saine</option><option value="toxique_moralement">Toxique moralement</option><option value="toxique_juridiquement">Toxique juridiquement</option></select></label>
+<label class="chk"><input type="checkbox" id="f-disagree"> Seulement les désaccords</label>
+<label>Méthode affichée<select id="f-source"><option value="">Toutes (niveau max)</option><option value="regles">Règles</option><option value="embeddings_ml">Embeddings</option><option value="llm_zero">LLM zéro-shot</option><option value="llm_fewshot">LLM few-shot</option><option value="llm_rag">LLM RAG</option><option value="llm_rag_fewshot">LLM RAG + few-shot</option></select></label>
+</form>
+
+<div id="table-wrap">
+<table>
+<thead><tr>
+<th>Nom</th><th>Type</th><th>Étiquette</th>
+<th><button id="sort-level" type="button">Niveau max ↕</button></th>
+<th>Verdict prédit</th><th>Complétude</th><th>Clauses toxiques</th><th>Origine · split</th>
+</tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p class="empty" id="empty" hidden>Aucun document ne correspond à ces filtres.</p>
+</div>
+
+<div class="pager">
+<span id="pager-label"></span>
+<div>
+<button id="prev" type="button">Précédent</button>
+<button id="next" type="button">Suivant</button>
+</div>
+</div>
+</main>
+
+<script src="api.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const LIMIT = 10;
+let offset = 0;
+let sort = null, order = "desc";
+
+const LABELS = {toxique: "Toxique", non_toxique: "Non toxique", saine: "Saine",
+  toxique_moralement: "Toxique moralement", toxique_juridiquement: "Toxique juridiquement"};
+const fmt = (v, suffix) => (v === null || v === undefined ? "—" : v + (suffix || ""));
+
+function badge(label) {
+  if (!label) return "—";
+  return `<span class="badge b-${label}">${LABELS[label] || label}</span>`;
+}
+
+function currentFilters() {
+  const f = {
+    search: $("f-search").value.trim() || undefined,
+    type: $("f-type").value || undefined,
+    split: $("f-split").value || undefined,
+    origine: $("f-origine").value || undefined,
+    verdict: $("f-verdict").value || undefined,
+    source: $("f-source").value || undefined,
+    disagreement_only: $("f-disagree").checked || undefined,
+    sort: sort || undefined,
+    order,
+    limit: LIMIT,
+    offset,
+  };
+  const level = $("f-level").value;
+  if (level) {
+    const [min, max] = level.split("-");
+    f.level_min = min; f.level_max = max;
+  }
+  return f;
+}
+
+function renderTiles(stats) {
+  $("tiles").innerHTML = [
+    ["Documents", stats.total_documents],
+    ["Clauses non vérifiées", stats.unverified_clauses],
+    ["Verdict ≠ étiquette du dossier", stats.verdict_mismatch],
+    ["Clauses en désaccord entre méthodes", stats.disagreement_clauses],
+  ].map(([label, value]) => `<div class="tile"><b>${value}</b><span>${label}</span></div>`).join("");
+}
+
+function renderRows(items) {
+  $("empty").hidden = items.length > 0;
+  $("rows").innerHTML = items.map((d) => {
+    const mismatch = d.label_dataset && d.verdict_type &&
+      ((d.label_dataset === "toxique") !== (d.verdict_type !== "saine"));
+    return `<tr>
+      <td><a class="name" href="Document.dc.html?id=${d.id}">${d.filename}</a></td>
+      <td>${fmt(d.contract_type)}</td>
+      <td>${badge(d.label_dataset)}</td>
+      <td>${fmt(d.max_level, " %")}</td>
+      <td>${fmt(d.verdict_type && LABELS[d.verdict_type])}${mismatch ? '<span class="mismatch" title="≠ étiquette du dossier">≠ étiquette</span>' : ""}</td>
+      <td>${fmt(d.completeness_pct, " %")}</td>
+      <td>${d.nb_toxic_clauses}</td>
+      <td>${fmt(d.origin)} · ${fmt(d.split)}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function load() {
+  const body = await window.EticsApi.listDocuments(currentFilters());
+  renderTiles(body.stats);
+  renderRows(body.items);
+  const from = body.total ? offset + 1 : 0;
+  const to = Math.min(offset + LIMIT, body.total);
+  $("pager-label").textContent = `${from}–${to} sur ${body.total} documents`;
+  $("prev").disabled = offset === 0;
+  $("next").disabled = to >= body.total;
+}
+
+function resetAndLoad() { offset = 0; load(); }
+
+$("filters").addEventListener("input", resetAndLoad);
+$("filters").addEventListener("change", resetAndLoad);
+$("sort-level").addEventListener("click", () => {
+  if (sort === "max_level") order = order === "desc" ? "asc" : "desc";
+  else { sort = "max_level"; order = "desc"; }
+  load();
+});
+$("prev").addEventListener("click", () => { offset = Math.max(0, offset - LIMIT); load(); });
+$("next").addEventListener("click", () => { offset += LIMIT; load(); });
+load();
+</script>
+</body>
+</html>

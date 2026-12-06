@@ -60,11 +60,13 @@ CSV des désaccords, même filtre `unverified_only` (plafonné à 5000 lignes).
 ### `GET /metrics?split=dev|test[&confirm_test=true]`
 Métriques **au niveau document**, une entrée par méthode : `confusion{tp,fp,fn,tn,precision,recall,f1,accuracy}`, `roc_auc`, `pr_auc`, `nb_calls`, `threshold`, `documents_scored / documents_in_split`, `precision_ci/recall_ci/f1_ci/roc_auc_ci/pr_auc_ci` (intervalle de confiance à 95 % par rééchantillonnage de documents, `{lower, upper}` ou `null`), `false_negatives[]` (documents `toxique` sans clause signalée), `flagged_in_non_toxic[]` (documents `non_toxique` avec une clause signalée — ces deux listes sont à relire, pas une mesure), `by_origin[]`, `by_contract_type[]` (chaque groupe porte aussi `roc_auc`). Valeurs `null` si non calculables. `split=test` exige `confirm_test=true` (mesure unique) ; sinon 409. Aucune métrique de justesse au niveau clause n'existe.
 
+### `POST /chat`
+Chatbot ancré (M19), **sans état serveur** : le front renvoie les derniers tours à chaque appel, rien n'est stocké côté serveur (sauf le journal des jetons, sans texte de contrat).
+Corps : `{question, document_id?, history?: [{role, content}]}`. `document_id` fourni → contexte = clauses les plus proches de la question (e5) + champs du contrat (jamais `label_dataset`) ; sans `document_id` → contexte = articles du référentiel juridique (M7, `etics reference load`).
+Réponse : `{answerable, answer, citations: [{kind: "clause"|"article"|"field", id}]}`. Toute citation est vérifiée par le code contre le contexte réellement fourni (une réparation, sinon `answerable=false`) ; sans source pertinente (score sous `CHAT_MIN_RETRIEVAL_SCORE`), `answerable=false` sans appel au LLM. Une réponse acceptée porte toujours la mention fixe « Information, pas un avis juridique. ». CLI équivalente : `etics chat ask "<question>" [--document ID] [--dry-run]`.
+
 ### `POST /documents?filename=&mode=reel|simulation&analyze=true`
 Corps = octets du fichier (PDF, DOCX, TXT), taille max `UPLOAD_MAX_MB`.
 Réponse : `{status, filename, sha256, analysis?}`. `simulation` contrôle le fichier sans rien écrire. En `reel`, le fichier est rangé dans `dataset/new` puis analysé (une analyse à la fois ; compter plusieurs secondes à minutes) ; `analysis = {status, document_id, message, warning}`, `status` ∈ `accepte|doublon|rejete|non_traite`.
 Exemple : `curl -X POST --data-binary @contrat.pdf "http://localhost:8001/api/v1/documents?filename=contrat.pdf&mode=simulation"`.
 
-## Pas encore disponible
-
-`POST /chat` (assistant) : module M19.

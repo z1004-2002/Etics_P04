@@ -19,10 +19,12 @@ from etics.application.read_models import (
     MethodVerdictRow,
 )
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
+from etics.application.use_cases.ask_question import AskQuestion
 from etics.application.use_cases.check_health import CheckHealth
 from etics.application.use_cases.evaluate_methods import EvaluateMethods
 from etics.application.use_cases.query_documents import QueryDocuments
 from etics.application.use_cases.review_clause import ReviewClause
+from etics.application.use_cases.search_legal_reference import SearchLegalReference
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.container import ApiServices
 from etics.domain.services.document_verdict import MaxLevelPolicy
@@ -30,11 +32,15 @@ from etics.domain.value_objects import LabelDataset, Split
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
 from etics.interfaces.api.app import create_app
 from tests.fakes.fakes import (
+    FakeEmbedder,
     FakeHealthProbe,
+    FakeLLMClient,
+    FakePromptProvider,
     FixedClock,
     InMemoryApiQueries,
     InMemoryEvaluationRepository,
     InMemoryToxicityRepository,
+    InMemoryVectorStore,
 )
 from tests.unit.application.test_ingest_folder import Setup
 
@@ -96,6 +102,13 @@ def client(tmp_path: Path, toxicity: InMemoryToxicityRepository) -> Iterator[Tes
         ),
         upload=StoreUploadedDocument(
             store=FileSystemRawDocumentStore(tmp_path), allowed_extensions=(".txt",), max_bytes=100
+        ),
+        chat=AskQuestion(
+            llm=FakeLLMClient([{"answerable": True, "answer": "Réponse.", "citations": []}]),
+            embedder=FakeEmbedder(),
+            legal_search=SearchLegalReference(embedder=FakeEmbedder(), store=InMemoryVectorStore()),
+            documents=QueryDocuments(queries=queries, policy=policy),
+            prompts=FakePromptProvider(),
         ),
         analyze=AnalyzeUploadedDocument(ingest=Setup().folder, directory=tmp_path),
         health=CheckHealth(
@@ -263,6 +276,16 @@ def test_disagreements_export_csv_lists_clauses(client: TestClient) -> None:
     assert "Mobilité" in response.text
 
 
+def test_chat_answers_without_server_side_state(client: TestClient) -> None:
+    body = client.post(
+        "/api/v1/chat", json={"question": "Quelle est la durée ?", "document_id": 1}
+    ).json()
+
+    assert body["answerable"] is True
+    assert "Réponse." in body["answer"]
+    assert body["citations"] == []
+
+
 def test_metrics_are_given_at_document_level(client: TestClient) -> None:
     body = client.get("/api/v1/metrics", params={"split": "dev"}).json()
 
@@ -346,6 +369,7 @@ def test_openapi_contract_lists_every_v1_route(client: TestClient) -> None:
         "/api/v1/clauses/{clause_id}/review",
         "/api/v1/disagreements",
         "/api/v1/metrics",
+        "/api/v1/chat",
     }
 
 

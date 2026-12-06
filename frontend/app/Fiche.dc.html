@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETICS — Fiche contrat</title>
+<style>
+:root{--bg:#F4F8FB;--ink:#12222E;--muted:#4A5B68;--line:#D6E2EA;--blue:#0A6E96;--pink:#EC3A82}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
+.brand{text-decoration:none;display:flex;flex-direction:column}
+.brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
+main{max-width:1000px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:18px}
+.crumb{font-size:13px;color:var(--muted)}
+h1{margin:4px 0 0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:28px}
+.tabs{display:flex;gap:8px}
+.tabs a{min-height:36px;display:inline-flex;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;background:#fff}
+.tabs a.on{color:#fff;background:var(--blue);border-color:var(--blue)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h2{margin:0 0 12px;font-family:"Exo 2",Inter,sans-serif;font-size:16px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin:0;font-size:14px}
+@media (max-width:640px){dl{grid-template-columns:1fr}}
+dt{color:var(--muted);font-size:12px}
+dd{margin:0;font-weight:600}
+.note{font-size:12px;color:var(--muted);margin:0 0 12px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<nav aria-label="Navigation principale">
+<a href="Main.dc.html">Documents</a>
+<a href="Desaccords.dc.html">Désaccords</a>
+<a href="Metriques.dc.html">Métriques</a>
+<a href="Assistant.dc.html">Assistant IA</a>
+<a href="BaseDonnees.dc.html">Données</a>
+<a href="Import.dc.html">Import</a>
+</nav>
+</div></header>
+
+<main>
+<p class="crumb"><a href="Main.dc.html">Documents</a> / <span id="crumb-name"></span></p>
+<h1>Fiche contrat structuré</h1>
+<div class="tabs">
+<a id="clauses-link" href="#">Clauses</a>
+<a href="#" class="on">Fiche contrat</a>
+</div>
+
+<section class="card">
+<p class="note">Chaque valeur est extraite par l'API ; « non précisé » signifie que l'information n'est pas dans le contrat (jamais une valeur devinée).</p>
+<h2>Employeur et poste</h2>
+<dl id="identity"></dl>
+</section>
+
+<section class="card">
+<h2>Dates, durées et temps de travail</h2>
+<dl id="dates"></dl>
+</section>
+
+<section class="card">
+<h2>Salaire normalisé</h2>
+<p class="note">Valeurs calculées par l'API — aucun recalcul dans l'interface.</p>
+<dl id="salary"></dl>
+</section>
+</main>
+
+<script src="api.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const id = new URLSearchParams(location.search).get("id");
+const missing = (v, suffix) => (v === null || v === undefined ? "non précisé" : v + (suffix || ""));
+
+function dl(pairs) {
+  return pairs.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join("");
+}
+
+function render(doc) {
+  $("crumb-name").textContent = doc.filename;
+  $("clauses-link").href = "Document.dc.html?id=" + id;
+  const c = doc.contract || {};
+  $("identity").innerHTML = dl([
+    ["Nom", missing(c.employer_name)], ["Secteur", missing(c.employer_sector)],
+    ["Poste", missing(c.job_title)], ["Statut", missing(c.gross_or_net)],
+    ["Type de contrat", missing(doc.contract_type)], ["Lieu de travail", missing(c.workplace)],
+  ]);
+  $("dates").innerHTML = dl([
+    ["Date de début", missing(c.start_date)], ["Date de fin", missing(c.end_date)],
+    ["Période d'essai", missing(c.trial_period_days, " jours")], ["Préavis", missing(c.notice_days, " jours")],
+    ["Durée hebdomadaire", missing(c.weekly_hours, " h")], ["Congés payés", missing(c.paid_leave_days, " jours")],
+  ]);
+  $("salary").innerHTML = dl([
+    ["Mensuel temps plein (brut)", missing(c.monthly_gross_full_time, " €")],
+    ["Taux horaire (brut)", missing(c.hourly_gross_rate, " €")],
+    ["Ratio au SMIC", missing(c.smic_ratio, " ×")],
+    ["Statut du chiffrage", missing(c.chiffrage_status)],
+    ["Complétude des données", missing(c.completeness_pct, " %")],
+    ["Part variable", missing(c.variable_pay_pct, " %")],
+  ]);
+}
+
+window.EticsApi.getDocument(id).then(render);
+</script>
+</body>
+</html>

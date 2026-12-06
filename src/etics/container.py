@@ -29,6 +29,7 @@ from etics.application.ports.review_sheet import ReviewQueries
 from etics.application.ports.toxicity_detector import DocumentDetector
 from etics.application.token_usage import TokenTotals
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
+from etics.application.use_cases.ask_question import AskQuestion
 from etics.application.use_cases.assign_splits import AssignSplits
 from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.check_health import CheckHealth
@@ -487,25 +488,47 @@ class ApiServices:
     upload: StoreUploadedDocument
     analyze: AnalyzeUploadedDocument
     health: CheckHealth
+    chat: AskQuestion
+
+
+def _build_api_queries(settings: Settings) -> ApiQueries:
+    engine = _engine_or_none(settings)
+    if not engine:
+        return UnconfiguredApiQueries()
+    return PostgresApiQueries(
+        engine,
+        verdict_threshold=settings.verdict_threshold_level,
+        disagreement_min_gap=settings.disagreement_min_gap,
+    )
+
+
+def _build_query_documents(settings: Settings) -> QueryDocuments:
+    return QueryDocuments(
+        queries=_build_api_queries(settings),
+        policy=MaxLevelPolicy(settings.verdict_threshold_level),
+        disagreement_min_gap=settings.disagreement_min_gap,
+    )
+
+
+def build_ask_question(settings: Settings) -> AskQuestion:
+    return AskQuestion(
+        llm=build_llm_client(settings, settings.groq_model_chat),
+        embedder=E5Embedder(settings.embedding_model),
+        legal_search=build_search_legal_reference(settings),
+        documents=_build_query_documents(settings),
+        prompts=FilePromptProvider(PROMPTS_DIR),
+        max_context_chunks=settings.chat_max_context_chunks,
+        min_retrieval_score=settings.chat_min_retrieval_score,
+        max_history_turns=settings.chat_max_history_turns,
+    )
 
 
 def build_api_services(settings: Settings) -> ApiServices:
+    queries = _build_api_queries(settings)
     engine = _engine_or_none(settings)
-    queries: ApiQueries = (
-        PostgresApiQueries(
-            engine,
-            verdict_threshold=settings.verdict_threshold_level,
-            disagreement_min_gap=settings.disagreement_min_gap,
-        )
-        if engine
-        else UnconfiguredApiQueries()
-    )
     probe: HealthProbe = PostgresHealthProbe(engine) if engine else UnconfiguredHealthProbe()
-    policy = MaxLevelPolicy(settings.verdict_threshold_level)
     return ApiServices(
-        documents=QueryDocuments(
-            queries=queries, policy=policy, disagreement_min_gap=settings.disagreement_min_gap
-        ),
+        documents=_build_query_documents(settings),
         review=ReviewClause(
             queries=queries, toxicity=_build_toxicity_repository(settings), clock=SystemClock()
         ),
@@ -519,4 +542,5 @@ def build_api_services(settings: Settings) -> ApiServices:
             llm_max_calls_per_run=settings.llm_max_calls_per_run,
             llm_token_budget=settings.llm_token_budget,
         ),
+        chat=build_ask_question(settings),
     )

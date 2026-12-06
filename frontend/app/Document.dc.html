@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETICS — Document</title>
+<style>
+:root{--bg:#F4F8FB;--ink:#12222E;--muted:#4A5B68;--line:#D6E2EA;--field:#B9C9D4;--blue:#0A6E96;--pink:#EC3A82;--green:#1E7A46;--red:#B42318;--amber:#8A5A00}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
+.brand{text-decoration:none;display:flex;flex-direction:column}
+.brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
+main{max-width:1200px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:18px}
+.crumb{font-size:13px;color:var(--muted)}
+h1{margin:4px 0 0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:28px}
+.tabs{display:flex;gap:8px}
+.tabs a{min-height:36px;display:inline-flex;align-items:center;padding:0 14px;border:1px solid var(--line);border-radius:999px;font-size:13px;font-weight:600;color:var(--muted);text-decoration:none;background:#fff}
+.tabs a.on{color:#fff;background:var(--blue);border-color:var(--blue)}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.row{display:flex;flex-wrap:wrap;gap:24px;font-size:14px}
+.row div{display:flex;flex-direction:column;gap:2px}
+.row span{font-size:12px;color:var(--muted)}
+select{min-height:40px;border:1px solid var(--field);border-radius:8px;padding:0 10px;font-size:14px;font-family:inherit}
+.clause{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-top:10px}
+.clause h3{margin:0 0 6px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.clause p{margin:0;font-size:13px;line-height:1.5;color:#27404F}
+.tag{font-size:11px;font-weight:700;border-radius:999px;padding:2px 8px}
+.t-saine{color:var(--green);background:#E5F4EB}
+.t-toxique_moralement{color:var(--amber);background:#FFF3DC}
+.t-toxique_juridiquement{color:var(--red);background:#FDE7E4}
+.just{font-size:12px;color:var(--muted);margin-top:6px}
+.corrige{font-size:12px;color:var(--green);margin-top:6px;font-weight:600}
+.corriger{margin-top:8px;min-height:32px;border:1px solid var(--field);background:#fff;border-radius:8px;padding:0 12px;font-size:12px;cursor:pointer;font-family:inherit}
+.review-form{margin-top:10px;border-top:1px dashed var(--line);padding-top:10px;display:flex;flex-direction:column;gap:8px;font-size:12px}
+.review-form label{display:flex;flex-direction:column;gap:4px;font-weight:600;color:var(--muted)}
+.review-form select,.review-form input,.review-form textarea{border:1px solid var(--field);border-radius:8px;padding:6px 8px;font-family:inherit;font-size:13px}
+.review-form .actions{display:flex;gap:8px;align-items:center}
+.review-form button[type=submit]{min-height:36px;padding:0 14px;border:0;border-radius:8px;background:var(--blue);color:#fff;font-weight:600;cursor:pointer;font-family:inherit}
+.review-form .cancel{min-height:36px;padding:0 14px;border:1px solid var(--field);background:#fff;border-radius:8px;cursor:pointer;font-family:inherit}
+.status{color:var(--red);font-size:12px;margin:4px 0 0}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:14px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<nav aria-label="Navigation principale">
+<a href="Main.dc.html">Documents</a>
+<a href="Desaccords.dc.html">Désaccords</a>
+<a href="Metriques.dc.html">Métriques</a>
+<a href="Assistant.dc.html">Assistant IA</a>
+<a href="BaseDonnees.dc.html">Données</a>
+<a href="Import.dc.html">Import</a>
+</nav>
+</div></header>
+
+<main>
+<p class="crumb"><a href="Main.dc.html">Documents</a> / <span id="crumb-name"></span></p>
+<h1 id="title"></h1>
+<div class="tabs">
+<a href="#" class="on">Clauses</a>
+<a id="fiche-link" href="#">Fiche contrat</a>
+<a id="assistant-link" href="#">Assistant</a>
+</div>
+
+<section class="card">
+<div class="row" id="summary"></div>
+</section>
+
+<section class="card">
+<label style="display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--muted);max-width:280px">
+Méthode affichée
+<select id="source">
+<option value="">Toutes les méthodes</option>
+<option value="regles">Règles</option>
+<option value="embeddings_ml">Embeddings</option>
+<option value="llm_zero">LLM zéro-shot</option>
+<option value="llm_fewshot">LLM few-shot</option>
+<option value="llm_rag">LLM RAG</option>
+<option value="llm_rag_fewshot">LLM RAG + few-shot</option>
+</select>
+</label>
+<div id="clauses"></div>
+<p class="empty" id="empty" hidden>Aucune clause pour ce document.</p>
+</section>
+</main>
+
+<script src="api.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const id = new URLSearchParams(location.search).get("id");
+const LABELS = {saine: "Saine", toxique_moralement: "Toxique moralement", toxique_juridiquement: "Toxique juridiquement"};
+const missing = (v, suffix) => (v === null || v === undefined ? "non précisé" : v + (suffix || ""));
+
+function renderSummary(doc) {
+  $("title").textContent = doc.filename;
+  $("crumb-name").textContent = doc.filename;
+  $("fiche-link").href = "Fiche.dc.html?id=" + id;
+  $("assistant-link").href = "Assistant.dc.html?document_id=" + id;
+  const fields = [
+    ["Type de contrat", doc.contract_type], ["Origine", doc.origin], ["Split", doc.split],
+    ["Étiquette du dossier", doc.label_dataset], ["Format", doc.file_format], ["Pages", doc.nb_pages],
+  ];
+  $("summary").innerHTML = fields.map(([label, v]) =>
+    `<div><span>${label}</span>${missing(v)}</div>`).join("");
+}
+
+function typeOptions(selected) {
+  return Object.entries(LABELS).map(([value, label]) =>
+    `<option value="${value}" ${value === selected ? "selected" : ""}>${label}</option>`).join("");
+}
+
+function renderClauses(clauses) {
+  $("empty").hidden = clauses.length > 0;
+  $("clauses").innerHTML = clauses.map((c) => {
+    const annotations = c.assessments.filter((a) => a.source === "annotation");
+    const human = annotations[annotations.length - 1];
+    const best = c.assessments.filter((a) => a.source !== "annotation")
+      .sort((a, b) => b.level - a.level)[0];
+    const tag = best ? `<span class="tag t-${best.toxicity_type}">${LABELS[best.toxicity_type]} · ${best.level} %</span>` : "";
+    const just = best ? `<p class="just">${best.source}/${best.modele || "-"} : ${best.justification}</p>` : "";
+    const corrige = human
+      ? `<p class="corrige">✓ Corrigé par ${human.annotator || "un relecteur"} : ${LABELS[human.toxicity_type]} · ${human.level} %</p>`
+      : "";
+    const fallback = human ? human.toxicity_type : (best ? best.toxicity_type : "saine");
+    const level = human ? human.level : (best ? best.level : 0);
+    return `<article class="clause">
+      <h3>${c.title || "Clause " + c.position}${tag}</h3>
+      <p>${c.text}</p>
+      ${just}
+      ${corrige}
+      <button class="corriger" type="button" data-clause="${c.id}">${human ? "Corriger à nouveau" : "Corriger cette clause"}</button>
+      <form class="review-form" data-clause="${c.id}" hidden>
+        <label>Type de toxicité
+          <select name="toxicity_type">${typeOptions(fallback)}</select>
+        </label>
+        <label>Niveau (0-100)
+          <input name="level" type="number" min="0" max="100" value="${level}" required>
+        </label>
+        <label>Commentaire (facultatif)
+          <textarea name="comment" maxlength="2000" rows="2"></textarea>
+        </label>
+        <div class="actions">
+          <button type="submit">Enregistrer la correction</button>
+          <button class="cancel" type="button">Annuler</button>
+        </div>
+        <p class="status" hidden></p>
+      </form>
+    </article>`;
+  }).join("");
+}
+
+async function load() {
+  const [doc, clauses] = await Promise.all([
+    window.EticsApi.getDocument(id),
+    window.EticsApi.getClauses(id, $("source").value || undefined),
+  ]);
+  renderSummary(doc);
+  renderClauses(clauses);
+}
+
+$("source").addEventListener("change", load);
+
+$("clauses").addEventListener("click", (e) => {
+  const corriger = e.target.closest(".corriger");
+  if (corriger) {
+    corriger.hidden = true;
+    corriger.closest("article").querySelector(".review-form").hidden = false;
+  }
+  const cancel = e.target.closest(".cancel");
+  if (cancel) {
+    const article = cancel.closest("article");
+    article.querySelector(".review-form").hidden = true;
+    article.querySelector(".corriger").hidden = false;
+  }
+});
+
+$("clauses").addEventListener("submit", async (e) => {
+  const form = e.target.closest(".review-form");
+  if (!form) return;
+  e.preventDefault();
+  const status = form.querySelector(".status");
+  status.hidden = true;
+  try {
+    await window.EticsApi.reviewClause(form.dataset.clause, {
+      toxicity_type: form.toxicity_type.value,
+      level: Number(form.level.value),
+      comment: form.comment.value,
+    });
+    await load();
+  } catch (err) {
+    status.hidden = false;
+    status.textContent = "Erreur : " + err.message;
+  }
+});
+
+load();
+</script>
+</body>
+</html>

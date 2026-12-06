@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ETICS — Désaccords</title>
+<style>
+:root{--bg:#F4F8FB;--ink:#12222E;--muted:#4A5B68;--line:#D6E2EA;--field:#B9C9D4;--blue:#0A6E96;--pink:#EC3A82;--green:#1E7A46;--amber:#8A5A00}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:inherit}
+header{background:#fff;border-bottom:1px solid var(--line)}
+.bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
+.brand{text-decoration:none;display:flex;flex-direction:column}
+.brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
+.brand span{font-size:12px;color:var(--muted)}
+nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
+nav a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;text-decoration:none;color:var(--muted);font-weight:500;font-size:14px;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
+main{max-width:1440px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
+.lead{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:760px}
+.toolbar{display:flex;align-items:center;gap:10px;font-size:13px}
+.toolbar input{width:18px;height:18px;accent-color:var(--blue)}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th,td{padding:10px 10px;font-size:12px;text-align:left;border-bottom:1px solid #EEF3F6}
+th{color:var(--muted);font-weight:600;background:#FAFCFD}
+.clause-cell b{display:block;font-size:13px}
+.clause-cell span{display:block;color:var(--muted);font-size:12px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lvl{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.gap{font-weight:700}
+.badge{display:inline-flex;align-items:center;font-size:11px;font-weight:600;border-radius:999px;padding:2px 8px;border:1px solid}
+.b-wait{color:var(--amber);background:#FFF3DC;border-color:#F0D49A}
+.b-ok{color:var(--green);background:#E6F4EA;border-color:#9FD3B0}
+.link{color:var(--blue);font-weight:600;text-decoration:none;font-size:12px}
+.empty{padding:24px;text-align:center;color:var(--muted);font-size:14px}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+</style>
+</head>
+<body>
+<header><div class="bar">
+<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<nav aria-label="Navigation principale">
+<a href="Main.dc.html">Documents</a>
+<a href="Desaccords.dc.html" aria-current="page">Désaccords</a>
+<a href="Metriques.dc.html">Métriques</a>
+<a href="Assistant.dc.html">Assistant IA</a>
+<a href="BaseDonnees.dc.html">Données</a>
+<a href="Import.dc.html">Import</a>
+</nav>
+</div></header>
+
+<main>
+<div>
+<h1>File des désaccords</h1>
+<p class="lead">Clauses sur lesquelles les méthodes de détection divergent, à relire en priorité. Ordre fourni par l'API : non vérifiées d'abord, puis par écart décroissant.</p>
+</div>
+
+<label class="toolbar"><input type="checkbox" id="unverified-only"> Non vérifiées seulement</label>
+
+<table>
+<thead><tr>
+<th>Document · clause</th><th>Règles</th><th>Embed.</th><th>LLM 0-shot</th><th>LLM few-shot</th><th>LLM RAG</th><th>RAG + few-shot</th><th>Écart</th><th>Statut</th><th></th>
+</tr></thead>
+<tbody id="rows"></tbody>
+</table>
+<p class="empty" id="empty" hidden>Aucun désaccord pour l'instant.</p>
+</main>
+
+<script src="api.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const SOURCES = ["regles", "embeddings_ml", "llm_zero", "llm_fewshot", "llm_rag", "llm_rag_fewshot"];
+
+function levelFor(levels, source) {
+  for (const [key, value] of Object.entries(levels)) {
+    if (key.split("/")[0] === source) return value;
+  }
+  return null;
+}
+
+function render(items) {
+  $("empty").hidden = items.length > 0;
+  $("rows").innerHTML = items.map((d) => {
+    const cells = SOURCES.map((s) => {
+      const v = levelFor(d.levels, s);
+      return `<td class="lvl">${v === null ? "—" : v}</td>`;
+    }).join("");
+    const status = d.verified
+      ? '<span class="badge b-ok">✓ Corrigé</span>'
+      : '<span class="badge b-wait">● À vérifier</span>';
+    return `<tr>
+      <td class="clause-cell"><b>${d.filename} · ${d.clause_title || "Clause " + d.clause_id}</b><span>${d.clause_text}</span></td>
+      ${cells}
+      <td class="gap">${d.gap} pts</td>
+      <td>${status} <span style="color:var(--muted)">${d.nb_types} type(s)</span></td>
+      <td><a class="link" href="Document.dc.html?id=${d.document_id}">Relire</a></td>
+    </tr>`;
+  }).join("");
+}
+
+async function load() {
+  const body = await window.EticsApi.listDisagreements({unverified_only: $("unverified-only").checked, limit: 50});
+  render(body.items);
+}
+
+$("unverified-only").addEventListener("change", load);
+load();
+</script>
+</body>
+</html>

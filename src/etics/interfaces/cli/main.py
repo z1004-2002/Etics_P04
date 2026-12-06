@@ -9,6 +9,7 @@ from typing import Annotated, Any
 
 import typer
 
+from etics.application.chat import ChatAnswer, ChatPlan
 from etics.application.dataset import DatasetReport, DedupeReport, ShortcutReport, ShortcutScore
 from etics.application.dto import (
     ContractExtraction,
@@ -39,6 +40,7 @@ from etics.application.token_usage import TokenTotals
 from etics.container import (
     DetectionMethod,
     build_analyze_dataset,
+    build_ask_question,
     build_assign_splits,
     build_check_shortcuts,
     build_detect_toxicity,
@@ -79,6 +81,9 @@ app.add_typer(review_app, name="review")
 
 extraction_app = typer.Typer(help="Vérification manuelle de l'extraction (calibrage M12).")
 app.add_typer(extraction_app, name="extraction")
+
+chat_app = typer.Typer(help="Chatbot ancré : un document, ou le droit du travail.")
+app.add_typer(chat_app, name="chat")
 
 FileArgument = Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="PDF, DOCX ou TXT")]
 SheetOption = Annotated[
@@ -697,3 +702,36 @@ def review_import(
         typer.echo(f"  ✗ {message}", err=True)
     if report.errors:
         raise typer.Exit(code=1)
+
+
+@chat_app.command("ask")
+def chat_ask(
+    question: Annotated[str, typer.Argument(help="Question posée")],
+    document: Annotated[
+        int | None, typer.Option("--document", help="Limite la réponse à ce document")
+    ] = None,
+    dry_run: Annotated[bool, typer.Option("--dry-run", help="Estime sans appeler le LLM")] = False,
+) -> None:
+    """Répond à partir des clauses/champs d'un document, ou des articles de loi (sans document)."""
+    use_case = build_ask_question(load_settings())
+    try:
+        if dry_run:
+            typer.echo(_format_chat_plan(use_case.plan(question, document_id=document)))
+        else:
+            typer.echo(_format_chat_answer(use_case.execute(question, document_id=document)))
+    except EticsError as error:
+        raise _fail(error) from error
+
+
+def _format_chat_plan(plan: ChatPlan) -> str:
+    return (
+        f"[dry-run] modèle={plan.model_id} appels={plan.nb_calls} "
+        f"(déjà en cache : {plan.nb_cached}) jetons d'entrée estimés≈{plan.estimated_prompt_tokens}"
+    )
+
+
+def _format_chat_answer(answer: ChatAnswer) -> str:
+    lines = [answer.answer]
+    if answer.citations:
+        lines.append("Sources : " + ", ".join(f"{c.kind}:{c.id}" for c in answer.citations))
+    return "\n".join(lines)

@@ -8,6 +8,7 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from etics.application.chat import ChatAnswer
 from etics.application.dto import IngestItem
 from etics.application.evaluation import EvaluationReport, GroupMetrics, MethodEvaluation
 from etics.application.read_models import (
@@ -200,6 +201,38 @@ class DisagreementPageOut(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class ChatHistoryTurnIn(BaseModel):
+    role: str
+    content: str
+
+
+class ChatIn(BaseModel):
+    question: str = Field(min_length=1, max_length=2000)
+    document_id: int | None = Field(default=None, description="Limite la réponse à ce document.")
+    history: list[ChatHistoryTurnIn] = Field(
+        default_factory=list, description="Derniers tours ; aucune conversation n'est stockée."
+    )
+
+
+class ChatCitationOut(BaseModel):
+    kind: str
+    id: str
+
+
+class ChatOut(BaseModel):
+    answerable: bool
+    answer: str
+    citations: list[ChatCitationOut]
+
+
+def chat_out(answer: ChatAnswer) -> ChatOut:
+    return ChatOut(
+        answerable=answer.answerable,
+        answer=answer.answer,
+        citations=[ChatCitationOut(kind=c.kind, id=c.id) for c in answer.citations],
+    )
 
 
 class AnalysisOut(BaseModel):

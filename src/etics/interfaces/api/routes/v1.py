@@ -5,6 +5,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request, Response
 
+from etics.application.dto import ChatMessage
 from etics.application.errors import UploadRejectedError
 from etics.application.read_models import DocumentFilter
 from etics.container import ApiServices
@@ -227,6 +228,13 @@ def build_router(services: ApiServices) -> APIRouter:
             limit=limit,
             offset=offset,
         )
+
+    @router.post("/chat", response_model=schemas.ChatOut, responses=_ERRORS, tags=["chat"])
+    def ask_chat(body: schemas.ChatIn) -> schemas.ChatOut:
+        """Chatbot ancré, sans état serveur : le front renvoie les derniers tours."""
+        history = [ChatMessage(turn.role, turn.content) for turn in body.history]
+        answer = services.chat.execute(body.question, document_id=body.document_id, history=history)
+        return schemas.chat_out(answer)
 
     @router.get(
         "/metrics", response_model=schemas.MetricsOut, responses=_ERRORS, tags=["évaluation"]

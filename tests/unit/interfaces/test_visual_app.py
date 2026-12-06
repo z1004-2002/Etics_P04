@@ -105,10 +105,10 @@ def test_upload_of_an_unsupported_format_is_rejected(client: TestClient) -> None
     assert "Format non pris en charge" in response.json()["message"]
 
 
-def test_import_page_posts_to_the_upload_route(client: TestClient) -> None:
+def test_import_page_posts_through_the_single_api_client(client: TestClient) -> None:
     page = client.get("/Import.dc.html").text
 
-    assert "/upload?mode=" in page
+    assert "window.EticsApi.importDocument" in page
     assert "dataset/new" in page
 
 

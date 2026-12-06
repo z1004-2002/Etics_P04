@@ -47,4 +47,9 @@ Ordre : M0 → M11 (phase 1), puis après « phase 1 validée » : M12, M13, M14
 - `make api` (port 8001) · `make openapi` (`docs/openapi.json`) · `make ui` (aperçu visuel, port 8080).
 
 ## État
-- Phase 1 validée (M0–M11). M12 réalisé (prompt `extraction_v2` à écrire après la première mesure d'exactitude par l'équipe). M13 réalisé : `etics dataset report|dedupe|shortcuts`, `etics review export|import`, split refusé si un groupe fuit. M14 réalisé : valeurs de référence sourcées (`sql/seed_reference_values.sql`), `etics recompute-ratios` (sélection par date testée unitairement, jamais de valeur devinée), `etics reference sample|accuracy`. Prochain module : M15.
+- Phase 1 validée (M0–M11). M12 réalisé (prompt `extraction_v2` à écrire après la première mesure d'exactitude par l'équipe). M13 réalisé : `etics dataset report|dedupe|shortcuts`, `etics review export|import`, split refusé si un groupe fuit. M14 réalisé : valeurs de référence sourcées (`sql/seed_reference_values.sql`), `etics recompute-ratios` (sélection par date testée unitairement, jamais de valeur devinée), `etics reference sample|accuracy`.
+- M15 : code fait (IC95 % par bootstrap, export CSV/graphiques, journal des jetons) ; ingestion réelle du dataset en cours en arrière-plan (`etics ingest dataset`), split/detect/evaluate sur données réelles pas encore lancés.
+- M16 réalisé : API étendue (filtres, tri, désaccords, stats, export CSV) d'après l'export du front.
+- M19 réalisé : `AskQuestion`, `POST /api/v1/chat`, `etics chat ask` ; portée « droit » non testable en réel tant que `etics reference load` n'a pas tourné sur le vrai Code du travail (M7).
+- M18 réalisé : `frontend/app/` branché sur l'API, `make ui` (port 8000), test de fumée et test de contrat (`tests/unit/interfaces/test_ui_app.py`, `test_api_contract.py`), correction de clause testée de bout en bout (front → API → base).
+- M15/M16/M18/M19 pas encore commités (code et tests verts, en attente du « go »). Prochain module après M15 réel : M17.

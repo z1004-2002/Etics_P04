@@ -108,6 +108,7 @@ li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #E6E
 </section>
 </main>
 
+<script src="api.js"></script>
 <script>
 let picked = null;
 const $ = (id) => document.getElementById(id);
@@ -155,37 +156,31 @@ const MESSAGES = {
   duplicate: (r) => "Contenu identique à « " + r.filename + " » déjà présent : rien n'a été écrit."
 };
 
-async function post(url, body) {
-  const response = await fetch(url, {method: "POST", body});
-  return {ok: response.ok, body: await response.json()};
-}
-
 function failure(body) { return (body.status === "rejected" ? "Rejeté : « " : "Erreur : « ") + body.message + " »"; }
-
-async function analyse(name, update) {
-  update("run", "Analyse en cours (anonymisation, extraction par le LLM, contrôle qualité)…");
-  const {ok, body} = await post("/analyze?filename=" + encodeURIComponent(name));
-  if (!ok) return update(body.status === "rejected" ? "rejected" : "error", failure(body));
-  const detail = body.message ? " Motif : « " + body.message + " »" : "";
-  const warn = body.warning ? " (" + body.warning + ")" : "";
-  const text = {
-    accepte: "Analysé et chargé en base (document n° " + body.document_id + ")." + warn,
-    doublon: "Ce document a déjà été analysé (n° " + body.document_id + ") : rien n'a été rechargé." + warn
-  }[body.status] || "Analyse non effectuée." + detail;
-  update(body.status, text, body.document_id);
-}
 
 async function send() {
   const m = mode(), file = picked;
   const update = addRow(file.name, m);
   update("run", "Envoi au serveur…");
   try {
-    const {ok, body} = await post("/upload?mode=" + (m === "simulation" ? "simulation" : "reel") + "&filename=" + encodeURIComponent(file.name), file);
-    if (!ok) return update(body.status === "rejected" ? "rejected" : "error", failure(body));
+    const body = await window.EticsApi.importDocument(file.name, file, {
+      mode: m === "simulation" ? "simulation" : "reel",
+      analyze: m !== "simulation",
+    });
     if (m === "simulation") return update(body.status, MESSAGES[body.status](body));
-    await analyse(body.filename, update);
+    const a = body.analysis;
+    if (!a) return update(body.status, MESSAGES[body.status] ? MESSAGES[body.status](body) : "Enregistré.");
+    if (a.status !== "accepte" && a.status !== "doublon") {
+      return update(a.status === "rejete" ? "rejected" : "error", "Erreur : « " + (a.message || "analyse non effectuée") + " »");
+    }
+    const warn = a.warning ? " (" + a.warning + ")" : "";
+    const text = {
+      accepte: "Analysé et chargé en base (document n° " + a.document_id + ")." + warn,
+      doublon: "Ce document a déjà été analysé (n° " + a.document_id + ") : rien n'a été rechargé." + warn,
+    }[a.status];
+    update(a.status, text, a.document_id);
   } catch (e) {
-    update("error", "Le serveur est injoignable (l'aperçu est-il lancé avec make ui ?).");
+    update("error", "Le serveur est injoignable, ou le fichier a été refusé : " + e.message);
   }
 }
 
