@@ -7,6 +7,7 @@ import pytest
 
 from etics.application.dto import AnonymizedText
 from etics.application.errors import TextExtractionError
+from etics.infrastructure.extraction import file_text_extractor
 from etics.infrastructure.extraction.file_text_extractor import FileTextExtractor
 from etics.infrastructure.extraction.paragraph_splitter import BlankLineParagraphSplitter
 from tests.fixtures.pdf_builder import build_pdf, write_synthetic_contract
@@ -98,4 +99,40 @@ def test_ocr_is_used_only_for_pages_without_text(tmp_path: Path) -> None:
 
     assert len(ocr_calls) == 1
     assert result.ocr_used
+    assert "Texte reconnu par OCR." in result.text
+
+
+def test_pdf_pages_stay_in_order_across_batches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Un gros PDF est lu par lots (évite de saturer la RAM) : l'ordre des pages est préservé."""
+    monkeypatch.setattr(file_text_extractor, "_PDF_PAGE_BATCH", 1)
+    path = tmp_path / "trois_pages.pdf"
+    path.write_bytes(build_pdf([["Page un."], ["Page deux."], ["Page trois."]]))
+
+    result = FileTextExtractor().extract(path)
+
+    assert result.nb_pages == 3
+    assert (
+        result.text.index("Page un")
+        < result.text.index("Page deux")
+        < result.text.index("Page trois")
+    )
+
+
+def test_ocr_still_targets_the_right_page_when_read_by_batch(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(file_text_extractor, "_PDF_PAGE_BATCH", 1)
+    path = tmp_path / "mixte.pdf"
+    path.write_bytes(build_pdf([["Page avec texte."], []]))
+    ocr_calls: list[Any] = []
+
+    def fake_ocr(page: Any) -> str:
+        ocr_calls.append(page.page_number)
+        return "Texte reconnu par OCR."
+
+    result = FileTextExtractor(ocr=fake_ocr).extract(path)
+
+    assert ocr_calls == [2]
     assert "Texte reconnu par OCR." in result.text

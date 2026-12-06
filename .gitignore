@@ -24,3 +24,4 @@ legal/*
 node_modules/
 frontend/app/dist/
 .import_linter_cache/
+other/

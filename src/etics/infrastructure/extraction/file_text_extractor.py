@@ -18,6 +18,10 @@ logger = logging.getLogger(__name__)
 
 PageOcr = Callable[[Any], str]
 
+# pdfminer garde polices et ressources en mémoire pour tout le document ouvert : les relire par
+# lots (fermer/rouvrir) borne la RAM sur un très gros PDF (Code du travail, ~3500 pages).
+_PDF_PAGE_BATCH = 200
+
 
 class FileTextExtractor:
     """Implémente `TextExtractor` ; l'OCR n'est utilisé que sur les pages sans texte."""
@@ -49,16 +53,30 @@ class FileTextExtractor:
         ocr_used = False
         try:
             with pdfplumber.open(path) as pdf:
-                for number, page in enumerate(pdf.pages, start=1):
-                    text = page.extract_text() or ""
-                    if not text.strip() and self._ocr is not None:
-                        logger.info("Page %d sans texte : OCR", number)
-                        text, ocr_used = self._ocr(page), True
-                    pages.append(text)
+                total = len(pdf.pages)
+            for start in range(0, total, _PDF_PAGE_BATCH):
+                batch, used = self._read_pdf_batch(
+                    path, range(start + 1, min(start + _PDF_PAGE_BATCH, total) + 1)
+                )
+                pages.extend(batch)
+                ocr_used = ocr_used or used
         except TextExtractionError:
             raise
         except Exception as error:
             raise TextExtractionError(f"PDF illisible : {path.name} ({error})") from error
+        return pages, ocr_used
+
+    def _read_pdf_batch(self, path: Path, numbers: range) -> tuple[list[str], bool]:
+        pages: list[str] = []
+        ocr_used = False
+        with pdfplumber.open(path, pages=list(numbers)) as pdf:
+            for page in pdf.pages:
+                text = page.extract_text() or ""
+                if not text.strip() and self._ocr is not None:
+                    logger.info("Page %d sans texte : OCR", page.page_number)
+                    text, ocr_used = self._ocr(page), True
+                pages.append(text)
+                page.flush_cache()
         return pages, ocr_used
 
     @staticmethod
