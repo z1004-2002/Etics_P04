@@ -20,6 +20,9 @@ nav a:hover{color:var(--ink)}
 nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:var(--pink)}
 main{max-width:1200px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:18px}
 h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
+h2.section{margin:28px 0 0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:22px}
+.card.fact{border-color:var(--blue)}
+.card.dim{border-color:var(--pink)}
 .lead{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:760px}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
 .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
@@ -87,6 +90,51 @@ h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
 </div>
 </div>
 <p class="note">Contraintes : clés étrangères avec suppression en cascade, CHECK sur les énumérations et sur level_pct (0–100), index sur les clés étrangères.</p>
+
+<h2 class="section">Entrepôt (schéma en étoile, <code>dwh</code>)</h2>
+<p class="lead">Chargé par <code>etics load-warehouse</code> depuis la base opérationnelle (Annexe A.2). Les métriques de document (précision, rappel, F1) se calculent par requête sur <code>fact_verdict_document</code>.</p>
+
+<div class="grid">
+<div class="card fact">
+<h2>fact_toxicite_clause</h2>
+<p class="entity">grain : clause × source</p>
+<ul><li>clés : clause_key, document_key, methode_key, toxicite_key, date_key</li><li>mesures : level_pct, is_toxique</li><li>aucune mesure de référence au niveau clause</li></ul>
+</div>
+<div class="card fact">
+<h2>fact_verdict_document</h2>
+<p class="entity">grain : document × méthode</p>
+<ul><li>clés : document_key, methode_key, date_key</li><li>mesures : niveau_max, niveau_moyen, nb_clauses_toxiques</li><li>is_toxique_pred, is_toxique_ref (= étiquette du dossier), is_correct</li></ul>
+</div>
+<div class="card fact">
+<h2>fact_contrat</h2>
+<p class="entity">grain : un contrat</p>
+<ul><li>clés : document_key, employeur_key, date_debut_key</li><li>mesures : salaire_base_brut_mensuel_tp, taux_horaire_brut, ratio_smic, part_variable_pct</li><li>duree_hebdo_h, essai_duree_jours, preavis_jours, jours_conges</li><li>nb_clauses, nb_clauses_toxiques, completude_pct, is_sous_smic</li></ul>
+</div>
+<div class="card dim">
+<h2>dim_document</h2>
+<ul><li>document_key</li><li>contract_type, origine, label_dataset, file_format, split, group_id</li></ul>
+</div>
+<div class="card dim">
+<h2>dim_employeur</h2>
+<ul><li>employeur_key</li><li>secteur, taille, region</li></ul>
+</div>
+<div class="card dim">
+<h2>dim_clause</h2>
+<ul><li>clause_key</li><li>type_clause, theme, position</li></ul>
+</div>
+<div class="card dim">
+<h2>dim_methode</h2>
+<ul><li>methode_key</li><li>source, modele</li></ul>
+</div>
+<div class="card dim">
+<h2>dim_toxicite</h2>
+<ul><li>toxicite_key</li><li>toxicity_type, tranche_niveau</li></ul>
+</div>
+<div class="card dim">
+<h2>dim_date</h2>
+<ul><li>date_key</li><li>date, mois, trimestre, annee</li></ul>
+</div>
+</div>
 </main>
 </body>
 </html>
