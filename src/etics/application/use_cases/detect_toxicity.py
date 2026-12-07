@@ -5,6 +5,7 @@ import logging
 from collections.abc import Sequence
 
 from etics.application.dto import (
+    ClauseFinding,
     DetectionDocument,
     DetectionReport,
     DocumentDetection,
@@ -15,7 +16,7 @@ from etics.application.ports.repositories import ToxicityRepository
 from etics.application.ports.toxicity_detector import DocumentDetector
 from etics.domain.entities import ToxicityAssessment
 from etics.domain.services.document_verdict import DocumentVerdictPolicy
-from etics.domain.value_objects import Split
+from etics.domain.value_objects import Split, ToxicityType
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +68,7 @@ class DetectToxicity:
     def _detect_one(self, document: DetectionDocument, *, complete: bool) -> DocumentDetection:
         outcomes = self._detector.detect_document(document)
         assessments: list[ToxicityAssessment] = []
+        findings: list[ClauseFinding] = []
         failures: list[str] = []
         for clause, outcome in zip(document.clauses, outcomes, strict=True):
             if outcome.detection is None or clause.clause_id is None:
@@ -85,6 +87,15 @@ class DetectToxicity:
                     cited_sources=detection.cited_sources,
                 )
             )
+            if detection.toxicity_type != ToxicityType.HEALTHY:
+                findings.append(
+                    ClauseFinding(
+                        position=clause.position,
+                        toxicity_type=detection.toxicity_type,
+                        level=detection.level.value,
+                        justification=detection.justification,
+                    )
+                )
         self._toxicity.save(assessments)
         verdict = None
         if complete and not failures and assessments:
@@ -98,6 +109,7 @@ class DetectToxicity:
             failures=tuple(failures),
             verdict_level=verdict.level.value if verdict else None,
             verdict_is_toxic=verdict.is_toxic if verdict else None,
+            findings=tuple(findings),
         )
 
 

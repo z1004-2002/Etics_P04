@@ -292,6 +292,16 @@ class ClauseOutcome:
 
 
 @dataclass(frozen=True)
+class ClauseFinding:
+    """Clause jugée toxique par la méthode, pour la revue manuelle des résultats."""
+
+    position: int
+    toxicity_type: ToxicityType
+    level: int
+    justification: str
+
+
+@dataclass(frozen=True)
 class DocumentDetection:
     """Résultat d'un document ; `verdict_level` est `None` s'il est incomplet ou tronqué."""
 
@@ -303,6 +313,7 @@ class DocumentDetection:
     failures: tuple[str, ...] = ()
     verdict_level: int | None = None
     verdict_is_toxic: bool | None = None
+    findings: tuple[ClauseFinding, ...] = ()
 
 
 @dataclass(frozen=True)

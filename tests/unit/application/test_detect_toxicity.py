@@ -67,6 +67,17 @@ def test_results_are_saved_with_source_model_and_prompt_version() -> None:
     assert report.documents[0].nb_saved == 2
 
 
+def test_findings_report_only_the_toxic_clauses_with_their_justification() -> None:
+    use_case, _ = build(FakeDocumentDetector([[hit(10), hit(70)]]), [document(1)])
+
+    item = use_case.execute(Split.DEV).documents[0]
+
+    assert [(f.position, f.toxicity_type, f.level) for f in item.findings] == [
+        (2, ToxicityType.LEGALLY_TOXIC, 70)
+    ]
+    assert item.findings[0].justification == "Raison."
+
+
 def test_document_verdict_follows_the_policy() -> None:
     use_case, _ = build(FakeDocumentDetector([[hit(10), hit(70)]]), [document(1)])
 

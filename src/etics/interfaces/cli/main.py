@@ -455,6 +455,11 @@ def _format_detection(report: DetectionReport) -> str:
             f"écrites={item.nb_saved} {_format_verdict(item)}"
         )
         lines += [f"  ✗ {failure}" for failure in item.failures]
+        lines += [
+            f"  · clause {finding.position} [{finding.toxicity_type.value}, "
+            f"niveau {finding.level}] : {finding.justification}"
+            for finding in item.findings
+        ]
     total = sum(item.nb_clauses for item in report.documents)
     lines.append(
         f"Méthode {report.method}, split {report.split.value} : "
