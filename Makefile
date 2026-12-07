@@ -2,7 +2,7 @@ VENV := .venv
 BIN := $(VENV)/bin
 PY := $(BIN)/python
 
-.PHONY: install check test lint format db-init api openapi ui
+.PHONY: install check test lint format db-init api openapi ui demo
 
 install:
 	python3 -m venv $(VENV)
@@ -36,4 +36,8 @@ openapi:
 	$(PY) -m etics.interfaces.api.openapi
 
 ui:
-	$(BIN)/uvicorn --factory etics.interfaces.api.ui_app:create_ui_app --port 8000
+	$(BIN)/uvicorn --factory etics.interfaces.api.ui_app:create_ui_app --port 8080
+
+# M17 : pipeline complet sur un corpus synthétique, base dédiée, puis lance le front (M18).
+demo:
+	$(PY) -m scripts.demo

@@ -20,6 +20,10 @@ dataset/**/*
 legal/*
 !legal/.gitkeep
 
+# Démo M17 : corpus et artefacts régénérés par `make demo`
+demo/
+data_demo/
+
 # Front : artefacts générés
 node_modules/
 frontend/app/dist/

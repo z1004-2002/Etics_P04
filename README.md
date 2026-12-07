@@ -85,7 +85,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | `etics evaluate --split dev\|test [--confirm-test]` | métriques au niveau document, seuil choisi sur `dev` | M9 |
 | `make api` | API HTTP FastAPI sur http://localhost:8001 (`/docs` = Swagger) | M10 |
 | `make openapi` | exporte le contrat dans `docs/openapi.json` | M10 |
-| `make ui` | API + front branché (`frontend/app/`) sur http://localhost:8000, même origine | M18 |
+| `make ui` | API + front branché (`frontend/app/`) sur http://localhost:8080, même origine | M18 |
+| `make demo` | pipeline complet sur corpus synthétique, base dédiée, puis `make ui` | M17 |
 
 ## Avancement
 
@@ -108,7 +109,8 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M14 | référentiel juridique complet, valeurs de référence sourcées, `etics recompute-ratios` | fait |
 | M16 | API étendue (filtres, tri, désaccords, stats, export CSV) d'après l'export du front (`frontend/design/`) | fait |
 | M19 | Chatbot ancré (`AskQuestion`, `POST /api/v1/chat`, `etics chat ask`), citations vérifiées par le code | fait |
-| M18 | Front branché sur l'API (`frontend/app/`), `make ui` sur http://localhost:8000, test de fumée et test de contrat | fait |
+| M18 | Front branché sur l'API (`frontend/app/`), `make ui` sur http://localhost:8080, test de fumée et test de contrat | fait |
+| M17 | `make demo` sur corpus synthétique, base dédiée | en cours (reste : README final, ADR, schémas, tableau de résultats sur données réelles) |
 
 ## Extraction et anonymisation (M4)
 
@@ -175,7 +177,7 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 
 ## API HTTP (M10, étendue en M16 et M19)
 
-`make api` lance l'API seule sur http://localhost:8001 ; Swagger sur `/docs`, contrat dans `docs/openapi.json` (`make openapi`). `make ui` lance la même API avec le front branché (`frontend/app/`) sur http://localhost:8000, même origine (voir « Front branché », M18).
+`make api` lance l'API seule sur http://localhost:8001 ; Swagger sur `/docs`, contrat dans `docs/openapi.json` (`make openapi`). `make ui` lance la même API avec le front branché (`frontend/app/`) sur http://localhost:8080, même origine (voir « Front branché », M18).
 
 | Route | Rôle |
 |---|---|
@@ -250,7 +252,7 @@ Les nombres sont comparés par valeur (35 = 35,0), les textes sans tenir compte 
 
 L'équipe dépose l'export Claude Design dans `frontend/design/` (copie brute, jamais modifiée). `frontend/app/` en est la version branchée sur l'API : même apparence, mais les données viennent de `/api/v1` via un unique client (`frontend/app/api.js`, URL de base configurable par `window.ETICS_API_BASE`, même origine par défaut donc sans CORS). Aucune logique métier côté front (pas de seuil, de calcul de salaire ni de verdict) ; HTML/CSS/JS statique, sans étape de build.
 
-`make ui` sert l'API **et** `frontend/app/` sur http://localhost:8000 (`StaticFiles` monté sur `/`, après les routes `/api/v1/*` qui restent prioritaires) :
+`make ui` sert l'API **et** `frontend/app/` sur http://localhost:8080 (`StaticFiles` monté sur `/`, après les routes `/api/v1/*` qui restent prioritaires). Le cahier des charges prévoit le port 8000 ; écart assumé, ce port étant déjà occupé par un autre service sur la machine de développement.
 
 - `Main.dc.html` (`/`) : liste des documents, filtres, statistiques, export CSV.
 - `Document.dc.html` : clauses d'un document, filtre par méthode, **correction humaine d'une clause** (`POST /api/v1/clauses/{id}/review`) — chaque correction est une nouvelle ligne `annotation`, jamais un écrasement.
@@ -264,3 +266,15 @@ L'équipe dépose l'export Claude Design dans `frontend/design/` (copie brute, j
 Tests : fumée (`GET /` et `GET /api/v1/health`, `tests/unit/interfaces/test_ui_app.py`) et contrat (`tests/unit/interfaces/test_api_contract.py` : tous les chemins utilisés par `api.js` existent dans `docs/openapi.json`).
 
 L'ancien aperçu de l'export brut (`etics.interfaces.api.visual_app`, sans API réelle) n'est plus exposé par `make` ; son code et ses tests restent pour mémoire.
+
+## Démonstration reproductible (M17, en cours)
+
+`make demo` fait tourner tout le pipeline (ingestion → qualité du jeu de données → découpage → entraînement du classifieur → détection (règles, embeddings, LLM zéro-shot, LLM RAG + few-shot) → évaluation → entrepôt → référentiel juridique) sur un petit corpus **synthétique** généré à la volée (12 contrats, 6 clauses toxiques distinctes et leurs 6 équivalents sains — voir `type_clause`, Annexe A.1), puis lance le front sur http://localhost:8081 (port distinct de `make ui`, pour pouvoir tourner même si l'API réelle est déjà lancée sur 8080).
+
+- **Base dédiée** (`<nom configuré>_demo`), créée si besoin, jamais la base réelle. `DATASET_DIR`, `LEGAL_PDF_DIR`, `DATA_DIR`, `CHROMA_PATH` et `CLASSIFIER_MODEL_PATH` sont aussi redirigés vers `demo/` et `data_demo/` : rien dans `data/`, `dataset/` ou `legal/` n'est touché.
+- Sans `GROQ_API_KEY`, bascule automatiquement sur `LLM_BACKEND=stub` (zéro clé requise, reproductible par un tiers) ; avec une clé, fait de vrais appels, plafonnés (`LLM_MAX_CALLS_PER_RUN=80`).
+- `demo/` et `data_demo/` sont régénérés à chaque exécution (ignorés par git).
+
+Limite connue : en mode `stub`, les méthodes LLM (`llm_zero`, `llm_rag_fewshot`) n'écrivent aucune évaluation exploitable (réponse hors schéma attendu) ; seules `regles` et `embeddings_ml` donnent un signal réel dans ce mode — attendu, cohérent avec la mise en garde déjà documentée sur `LLM_BACKEND=stub`.
+
+Reste à faire pour clôturer M17 : README final, ADR à jour, schémas finaux, tableau de résultats et limites (sur les données réelles, une fois M15 terminé), liste des points d'amélioration futurs.
