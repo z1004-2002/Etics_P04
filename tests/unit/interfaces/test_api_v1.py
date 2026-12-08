@@ -51,7 +51,18 @@ CLAUSE = ClauseWithAssessments(
     ClauseView(7, 1, "Texte anonymisé", "Objet", "non_concurrence"), (ASSESSMENT,)
 )
 SUMMARIES = [
-    DocumentSummary(1, "a.pdf", "CDI", "dev", "toxique", "genere", 80, 75.0),
+    DocumentSummary(
+        1,
+        "a.pdf",
+        "CDI",
+        "dev",
+        "toxique",
+        "genere",
+        80,
+        75.0,
+        max_source="llm_zero",
+        max_justification="Clause jugée excessive.",
+    ),
     DocumentSummary(2, "b.pdf", "CDD", "train", "non_toxique", None, None, None),
     DocumentSummary(3, "c.pdf", "CDI", "train", "non_toxique", None, 10, 50.0),
 ]
@@ -158,6 +169,18 @@ def test_documents_can_be_filtered_by_level_range(client: TestClient) -> None:
     items = client.get("/api/v1/documents", params={"level_min": 50}).json()["items"]
 
     assert [i["id"] for i in items] == [1]
+
+
+def test_documents_expose_the_method_and_justification_behind_the_max_level(
+    client: TestClient,
+) -> None:
+    items = client.get("/api/v1/documents").json()["items"]
+
+    assert (items[0]["max_source"], items[0]["max_justification"]) == (
+        "llm_zero",
+        "Clause jugée excessive.",
+    )
+    assert (items[1]["max_source"], items[1]["max_justification"]) == (None, None)
 
 
 def test_documents_can_be_sorted_by_max_level(client: TestClient) -> None:

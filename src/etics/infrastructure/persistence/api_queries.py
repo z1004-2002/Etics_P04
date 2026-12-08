@@ -47,7 +47,7 @@ def _disagreement_exists(alias: str) -> str:
 
 _TOP_CLAUSE_JOIN = """
     LEFT JOIN LATERAL (
-        SELECT t.level_pct, t.toxicity_type
+        SELECT t.level_pct, t.toxicity_type, t.source, t.justification
         FROM toxicite t JOIN clause c ON c.clause_id = t.clause_id
         WHERE c.document_id = d.document_id
           AND (CAST(:source AS TEXT) IS NULL OR t.source = :source)
@@ -84,6 +84,7 @@ def _list_sql(sort: str | None, order: str) -> Any:
         f"""
         SELECT d.document_id, d.filename, d.contract_type, d.split, d.label_dataset, d.origine,
             top.level_pct AS max_level, top.toxicity_type AS verdict_type,
+            top.source AS max_source, top.justification AS max_justification,
             k.completude_pct, {_NB_TOXIC_SUBQUERY}
         FROM document d
         LEFT JOIN contrat k ON k.document_id = d.document_id
@@ -216,6 +217,8 @@ class PostgresApiQueries:
                     completeness_pct=_number(r["completude_pct"]),
                     verdict_type=r["verdict_type"],
                     nb_toxic_clauses=r["nb_toxic_clauses"],
+                    max_source=r["max_source"],
+                    max_justification=r["max_justification"],
                 )
                 for r in rows
             ]

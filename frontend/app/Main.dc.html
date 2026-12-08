@@ -40,6 +40,9 @@ tbody tr:hover{background:#FAFCFD}
 .badge{display:inline-flex;align-items:center;font-size:12px;font-weight:600;border-radius:6px;padding:2px 7px;border:1px solid}
 .b-toxique{color:var(--red);background:#FDE7E4;border-color:#F4A9A0}
 .b-non_toxique{color:var(--green);background:#E6F4EA;border-color:#9FD3B0}
+.v-saine{color:var(--green);background:#E6F4EA;border-color:#9FD3B0}
+.v-toxique_moralement{color:#8A5A00;background:#FFF3DC;border-color:#E8C27A}
+.v-toxique_juridiquement{color:var(--red);background:#FDE7E4;border-color:#F4A9A0}
 .mismatch{color:var(--red);font-weight:700;margin-left:4px}
 .pager{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
 .pager button{min-height:36px;padding:0 14px;border:1px solid var(--field);background:#fff;border-radius:8px;cursor:pointer;font-family:inherit}
@@ -117,6 +120,7 @@ function badge(label) {
   return `<span class="badge b-${label}">${LABELS[label] || label}</span>`;
 }
 
+
 function currentFilters() {
   const f = {
     search: $("f-search").value.trim() || undefined,
@@ -151,14 +155,16 @@ function renderTiles(stats) {
 function renderRows(items) {
   $("empty").hidden = items.length > 0;
   $("rows").innerHTML = items.map((d) => {
-    const mismatch = d.label_dataset && d.verdict_type &&
-      ((d.label_dataset === "toxique") !== (d.verdict_type !== "saine"));
+    const predictedLabel = d.predicted_toxic === null || d.predicted_toxic === undefined
+      ? null : (d.predicted_toxic ? "toxique" : "non_toxique");
+    const mismatch = d.label_dataset && predictedLabel &&
+      (d.label_dataset === "toxique") !== (predictedLabel === "toxique");
     return `<tr>
       <td><a class="name" href="Document.dc.html?id=${d.id}">${d.filename}</a></td>
       <td>${fmt(d.contract_type)}</td>
       <td>${badge(d.label_dataset)}</td>
-      <td>${fmt(d.max_level, " %")}</td>
-      <td>${fmt(d.verdict_type && LABELS[d.verdict_type])}${mismatch ? '<span class="mismatch" title="≠ étiquette du dossier">≠ étiquette</span>' : ""}</td>
+      <td title="${d.max_justification || ""}">${fmt(d.max_level, " %")}${d.max_source ? ` (${d.max_source})` : ""}</td>
+      <td>${d.verdict_type ? `<span class="badge v-${d.verdict_type}">${LABELS[d.verdict_type]}</span>` : "—"}${mismatch ? '<span class="mismatch" title="≠ étiquette du dossier">≠ étiquette</span>' : ""}</td>
       <td>${fmt(d.completeness_pct, " %")}</td>
       <td>${d.nb_toxic_clauses}</td>
       <td>${fmt(d.origin)} · ${fmt(d.split)}</td>

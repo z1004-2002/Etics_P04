@@ -52,6 +52,7 @@ def test_documents_are_listed_with_filters_pagination_and_max_level(engine: Engi
 
     assert (len(everything), total) == (1, 2)
     assert (dev_total, dev[0].max_level, dev[0].label_dataset) == (1, 80, "toxique")
+    assert (dev[0].max_source, dev[0].max_justification) == (AssessmentSource.RULES, "Règle.")
     assert other_source[0].max_level is None
 
 

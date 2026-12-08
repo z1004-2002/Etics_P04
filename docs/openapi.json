@@ -672,6 +672,18 @@
             "description": "Étiquette de dossier (jamais de clause).",
             "title": "Label Dataset"
           },
+          "max_justification": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Justification de la clause au niveau max.",
+            "title": "Max Justification"
+          },
           "max_level": {
             "anyOf": [
               {
@@ -683,6 +695,18 @@
             ],
             "description": "Niveau maximum des clauses, 0-100.",
             "title": "Max Level"
+          },
+          "max_source": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Méthode ayant produit le niveau max.",
+            "title": "Max Source"
           },
           "nb_toxic_clauses": {
             "description": "Clauses non `saine` pour la méthode affichée.",
@@ -747,7 +771,9 @@
           "predicted_toxic",
           "completeness_pct",
           "verdict_type",
-          "nb_toxic_clauses"
+          "nb_toxic_clauses",
+          "max_source",
+          "max_justification"
         ],
         "title": "DocumentSummaryOut",
         "type": "object"

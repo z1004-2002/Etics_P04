@@ -60,6 +60,9 @@ class DocumentSummary:
     completeness_pct: float | None
     verdict_type: str | None = None
     nb_toxic_clauses: int = 0
+    max_source: str | None = None
+    """Méthode ayant produit le niveau max (`regles`, `embeddings_ml`, `llm_zero`, …)."""
+    max_justification: str | None = None
 
 
 @dataclass(frozen=True)

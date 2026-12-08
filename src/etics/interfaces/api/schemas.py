@@ -49,6 +49,8 @@ class DocumentSummaryOut(BaseModel):
     completeness_pct: float | None
     verdict_type: str | None = Field(description="Type de toxicité de la clause au niveau max.")
     nb_toxic_clauses: int = Field(description="Clauses non `saine` pour la méthode affichée.")
+    max_source: str | None = Field(description="Méthode ayant produit le niveau max.")
+    max_justification: str | None = Field(description="Justification de la clause au niveau max.")
 
 
 class DocumentStatsOut(BaseModel):
@@ -275,6 +277,8 @@ def summary_out(item: DocumentSummary, predicted_toxic: bool | None) -> Document
         completeness_pct=item.completeness_pct,
         verdict_type=item.verdict_type,
         nb_toxic_clauses=item.nb_toxic_clauses,
+        max_source=item.max_source,
+        max_justification=item.max_justification,
     )
 
 
