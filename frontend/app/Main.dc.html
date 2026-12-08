@@ -43,6 +43,13 @@ tbody tr:hover{background:#FAFCFD}
 .v-saine{color:var(--green);background:#E6F4EA;border-color:#9FD3B0}
 .v-toxique_moralement{color:#8A5A00;background:#FFF3DC;border-color:#E8C27A}
 .v-toxique_juridiquement{color:var(--red);background:#FDE7E4;border-color:#F4A9A0}
+.m-regles{color:#4A5B68;background:#EEF2F5;border-color:#C7D2D9}
+.m-embeddings_ml{color:#0A6E96;background:#E1F0F5;border-color:#9FD0E3}
+.m-llm_zero{color:#6D28D9;background:#F0E9FB;border-color:#C9AEF0}
+.m-llm_fewshot{color:#4338CA;background:#E8E7FB;border-color:#B3B0EE}
+.m-llm_rag{color:#0F766E;background:#DFF4F1;border-color:#9AD9D1}
+.m-llm_rag_fewshot{color:#BE185D;background:#FCE4EF;border-color:#F3A8CB}
+.m-annotation{color:var(--ink);background:#EEF3F6;border-color:var(--field)}
 .mismatch{color:var(--red);font-weight:700;margin-left:4px}
 .pager{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted)}
 .pager button{min-height:36px;padding:0 14px;border:1px solid var(--field);background:#fff;border-radius:8px;cursor:pointer;font-family:inherit}
@@ -113,6 +120,9 @@ let sort = null, order = "desc";
 
 const LABELS = {toxique: "Toxique", non_toxique: "Non toxique", saine: "Saine",
   toxique_moralement: "Toxique moralement", toxique_juridiquement: "Toxique juridiquement"};
+const METHOD_LABELS = {regles: "Règles", embeddings_ml: "Embeddings", llm_zero: "LLM zéro-shot",
+  llm_fewshot: "LLM few-shot", llm_rag: "LLM RAG", llm_rag_fewshot: "LLM RAG + few-shot",
+  annotation: "Annotation"};
 const fmt = (v, suffix) => (v === null || v === undefined ? "—" : v + (suffix || ""));
 
 function badge(label) {
@@ -163,7 +173,7 @@ function renderRows(items) {
       <td><a class="name" href="Document.dc.html?id=${d.id}">${d.filename}</a></td>
       <td>${fmt(d.contract_type)}</td>
       <td>${badge(d.label_dataset)}</td>
-      <td title="${d.max_justification || ""}">${fmt(d.max_level, " %")}${d.max_source ? ` (${d.max_source})` : ""}</td>
+      <td title="${d.max_justification || ""}">${fmt(d.max_level, " %")}${d.max_source ? ` <span class="badge m-${d.max_source}">${METHOD_LABELS[d.max_source] || d.max_source}</span>` : ""}</td>
       <td>${d.verdict_type ? `<span class="badge v-${d.verdict_type}">${LABELS[d.verdict_type]}</span>` : "—"}${mismatch ? '<span class="mismatch" title="≠ étiquette du dossier">≠ étiquette</span>' : ""}</td>
       <td>${fmt(d.completeness_pct, " %")}</td>
       <td>${d.nb_toxic_clauses}</td>
