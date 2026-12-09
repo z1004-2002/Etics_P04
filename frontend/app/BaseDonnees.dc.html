@@ -11,7 +11,9 @@ body{margin:0;min-height:100vh;background:var(--bg);color:var(--ink);font-family
 a{color:inherit}
 header{background:#fff;border-bottom:1px solid var(--line)}
 .bar{max-width:1440px;margin:0 auto;padding:10px 32px;display:flex;flex-wrap:wrap;align-items:center;gap:24px}
-.brand{text-decoration:none;display:flex;flex-direction:column}
+.brand{text-decoration:none;display:flex;align-items:center;gap:10px}
+.brand img{height:36px;width:auto;display:block}
+.brand .label{display:flex;flex-direction:column}
 .brand b{font-family:"Exo 2",Inter,sans-serif;font-size:21px;letter-spacing:.06em}
 .brand span{font-size:12px;color:var(--muted)}
 nav{display:flex;flex-wrap:wrap;gap:4px;flex:1 1 auto}
@@ -21,22 +23,17 @@ nav a[aria-current=page]{color:var(--ink);font-weight:600;border-bottom-color:va
 main{max-width:1200px;margin:0 auto;padding:32px;display:flex;flex-direction:column;gap:18px}
 h1{margin:0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:32px}
 h2.section{margin:28px 0 0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;font-size:22px}
-.card.fact{border-color:var(--blue)}
-.card.dim{border-color:var(--pink)}
 .lead{margin:6px 0 0;font-size:14px;color:var(--muted);max-width:760px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px}
-.card h2{margin:0;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:16px}
-.card .entity{margin:2px 0 10px;font-size:12px;color:var(--muted)}
-.card ul{margin:0;padding:0;list-style:none;font-size:12px;line-height:1.7;color:#27404F}
-.card .pk{color:var(--blue);font-weight:600}
 .note{font-size:12px;color:var(--muted)}
+.diagram{background:#fff;border:1px solid var(--line);border-radius:14px;height:620px;position:relative;overflow:hidden}
+.diagram.tall{height:760px}
+.diagram .hint{position:absolute;top:8px;right:12px;font-size:11px;color:var(--muted);background:rgba(255,255,255,.85);padding:2px 8px;border-radius:999px;pointer-events:none}
 :focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 </style>
 </head>
 <body>
 <header><div class="bar">
-<a class="brand" href="/"><b>ETICS</b><span>Vérification des clauses toxiques</span></a>
+<a class="brand" href="/"><img src="img/Logo-EID2.png" alt="Logo ETICS"><span class="label"><b>ETICS</b><span>Vérification des clauses toxiques</span></span></a>
 <nav aria-label="Navigation principale">
 <a href="Main.dc.html">Documents</a>
 <a href="Desaccords.dc.html">Désaccords</a>
@@ -53,88 +50,321 @@ h2.section{margin:28px 0 0;font-family:"Exo 2",Inter,sans-serif;font-weight:700;
 <p class="lead">Référence statique des tables PostgreSQL (Annexe A.1 du cahier des charges). Cet écran ne fait pas d'appel à l'API : c'est une documentation, pas une vue sur les données réelles.</p>
 </div>
 
-<div class="grid">
-<div class="card">
-<h2>document</h2>
-<p class="entity">Document</p>
-<ul><li><span class="pk">document_id</span> (PK)</li><li>filename, source_url, sha256 (UNIQUE)</li><li>origine, label_dataset, label_source, group_id</li><li>contract_type, file_format, nb_pages, ocr_used</li><li>text_clean, split, collected_at</li></ul>
-</div>
-<div class="card">
-<h2>clause</h2>
-<p class="entity">Clause</p>
-<ul><li><span class="pk">clause_id</span> (PK) · document_id (FK)</li><li>position, title, text, theme</li><li>type_clause (non_concurrence, mobilite, …)</li><li>page, details (JSON)</li></ul>
-</div>
-<div class="card">
-<h2>contrat</h2>
-<p class="entity">Contract</p>
-<ul><li><span class="pk">contrat_id</span> (PK) · document_id (FK, UNIQUE)</li><li>employeur_nom/secteur/taille/region, intitule_poste</li><li>essai_duree_jours, preavis_jours, duree_hebdo_h, jours_conges</li><li>salaire_base_brut_mensuel_tp, taux_horaire_brut, ratio_smic, statut_chiffrage</li><li>completude_pct, details (JSON)</li></ul>
-</div>
-<div class="card">
-<h2>toxicite</h2>
-<p class="entity">ToxicityAssessment</p>
-<ul><li><span class="pk">toxicite_id</span> (PK) · clause_id (FK)</li><li>source, modele, prompt_version</li><li>toxicity_type, level_pct (0–100), justification</li><li>sources_citees, is_gold, annotateur, date</li><li>UNIQUE (clause_id, source, modele, prompt_version)</li></ul>
-</div>
-<div class="card">
-<h2>reference_juridique</h2>
-<p class="entity">LegalReference</p>
-<ul><li><span class="pk">ref_id</span> (PK)</li><li>type (article / valeur), nom, texte</li><li>valeur, unite, date_debut, date_fin</li><li>source_url, vector_id</li></ul>
-</div>
-<div class="card">
-<h2>controle_qualite</h2>
-<p class="entity">QualityCheck</p>
-<ul><li><span class="pk">controle_id</span> (PK)</li><li>entite, entite_id, dimension</li><li>regle, severite, message, date</li></ul>
-</div>
-<div class="card">
-<h2>v_verdict_document <span class="entity" style="display:inline">(vue)</span></h2>
-<ul><li>document_id, label_dataset, source</li><li>nb_clauses, nb_clauses_toxiques</li><li>niveau_max, niveau_moyen, type_verdict</li></ul>
-</div>
-</div>
+<div class="diagram" id="db-diagram"><span class="hint">glisser pour déplacer · molette pour zoomer</span></div>
 <p class="note">Contraintes : clés étrangères avec suppression en cascade, CHECK sur les énumérations et sur level_pct (0–100), index sur les clés étrangères.</p>
 
 <h2 class="section">Entrepôt (schéma en étoile, <code>dwh</code>)</h2>
 <p class="lead">Chargé par <code>etics load-warehouse</code> depuis la base opérationnelle (Annexe A.2). Les métriques de document (précision, rappel, F1) se calculent par requête sur <code>fact_verdict_document</code>.</p>
 
-<div class="grid">
-<div class="card fact">
-<h2>fact_toxicite_clause</h2>
-<p class="entity">grain : clause × source</p>
-<ul><li>clés : clause_key, document_key, methode_key, toxicite_key, date_key</li><li>mesures : level_pct, is_toxique</li><li>aucune mesure de référence au niveau clause</li></ul>
-</div>
-<div class="card fact">
-<h2>fact_verdict_document</h2>
-<p class="entity">grain : document × méthode</p>
-<ul><li>clés : document_key, methode_key, date_key</li><li>mesures : niveau_max, niveau_moyen, nb_clauses_toxiques</li><li>is_toxique_pred, is_toxique_ref (= étiquette du dossier), is_correct</li></ul>
-</div>
-<div class="card fact">
-<h2>fact_contrat</h2>
-<p class="entity">grain : un contrat</p>
-<ul><li>clés : document_key, employeur_key, date_debut_key</li><li>mesures : salaire_base_brut_mensuel_tp, taux_horaire_brut, ratio_smic, part_variable_pct</li><li>duree_hebdo_h, essai_duree_jours, preavis_jours, jours_conges</li><li>nb_clauses, nb_clauses_toxiques, completude_pct, is_sous_smic</li></ul>
-</div>
-<div class="card dim">
-<h2>dim_document</h2>
-<ul><li>document_key</li><li>contract_type, origine, label_dataset, file_format, split, group_id</li></ul>
-</div>
-<div class="card dim">
-<h2>dim_employeur</h2>
-<ul><li>employeur_key</li><li>secteur, taille, region</li></ul>
-</div>
-<div class="card dim">
-<h2>dim_clause</h2>
-<ul><li>clause_key</li><li>type_clause, theme, position</li></ul>
-</div>
-<div class="card dim">
-<h2>dim_methode</h2>
-<ul><li>methode_key</li><li>source, modele</li></ul>
-</div>
-<div class="card dim">
-<h2>dim_toxicite</h2>
-<ul><li>toxicite_key</li><li>toxicity_type, tranche_niveau</li></ul>
-</div>
-<div class="card dim">
-<h2>dim_date</h2>
-<ul><li>date_key</li><li>date, mois, trimestre, annee</li></ul>
-</div>
-</div>
+<div class="diagram tall" id="dwh-diagram"><span class="hint">glisser pour déplacer · molette pour zoomer</span></div>
 </main>
+
+<script src="vendor/cytoscape.min.js"></script>
+<script src="vendor/cytoscape-node-html-label.min.js"></script>
+<script>
+const NODE_STYLE_BASE = {
+  shape: "round-rectangle",
+  "background-color": "#fff",
+  "border-width": 2,
+  "text-wrap": "wrap",
+  "text-max-width": 230,
+  "font-family": "ui-monospace, SFMono-Regular, Menlo, monospace",
+  "font-size": 10,
+  "line-height": 1.5,
+  "text-valign": "center",
+  "text-halign": "center",
+  "text-opacity": 0,
+  padding: "14px",
+  width: "label",
+  height: "label",
+  label: "data(label)",
+};
+
+function node(id, classes, title, attrs, badge) {
+  return {
+    data: { id, title, attrs, badge: badge || "", label: title + "\n" + attrs.join("\n") },
+    classes,
+  };
+}
+
+function edge(source, target, label, srcCard, tgtCard, classes) {
+  const data = { source, target };
+  if (label) data.label = label;
+  if (srcCard) data.srcCard = srcCard;
+  if (tgtCard) data.tgtCard = tgtCard;
+  return classes ? { data, classes } : { data };
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+}
+
+function registerHtmlLabels(cy) {
+  cy.nodeHtmlLabel([
+    {
+      query: "node",
+      halign: "center",
+      valign: "center",
+      halignBox: "center",
+      valignBox: "center",
+      tpl: (data) => {
+        const badge = data.badge
+          ? ' <span style="font-weight:400;color:#4A5B68;font-size:10px;">' +
+            escapeHtml(data.badge) +
+            "</span>"
+          : "";
+        const attrsHtml = (data.attrs || []).map(escapeHtml).join("<br>");
+        return (
+          '<div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;text-align:center;width:230px;pointer-events:none;">' +
+          '<div style="font-size:14px;font-weight:700;color:#12222E;margin-bottom:4px;">' +
+          escapeHtml(data.title) +
+          badge +
+          "</div>" +
+          '<div style="font-size:10px;line-height:1.5;color:#27404F;">' +
+          attrsHtml +
+          "</div>" +
+          "</div>"
+        );
+      },
+    },
+  ]);
+}
+
+function drawDiagram(containerId, elements, layout) {
+  const cy = cytoscape({
+    container: document.getElementById(containerId),
+    elements,
+    style: [
+      { selector: "node", style: NODE_STYLE_BASE },
+      { selector: "node.fact", style: { "border-color": "#0A6E96", color: "#0A6E96" } },
+      { selector: "node.dim", style: { "border-color": "#EC3A82", color: "#EC3A82" } },
+      { selector: "node.table", style: { "border-color": "#12222E", color: "#12222E" } },
+      {
+        selector: "node.standalone",
+        style: { "border-style": "dashed", "border-color": "#4A5B68", color: "#4A5B68" },
+      },
+      {
+        selector: "node.view",
+        style: { "border-style": "dotted", "border-color": "#4A5B68", color: "#4A5B68" },
+      },
+      {
+        selector: "edge",
+        style: {
+          width: 1.5,
+          "line-color": "#9FBAC7",
+          "target-arrow-color": "#9FBAC7",
+          "target-arrow-shape": "triangle",
+          "curve-style": "bezier",
+          label: "data(label)",
+          "font-size": 9,
+          color: "#4A5B68",
+          "text-background-color": "#fff",
+          "text-background-opacity": 0.9,
+          "text-background-padding": "2px",
+          "source-label": "data(srcCard)",
+          "target-label": "data(tgtCard)",
+          "source-text-offset": 26,
+          "target-text-offset": 26,
+        },
+      },
+      { selector: "edge.derived", style: { "line-style": "dashed", "target-arrow-shape": "none" } },
+      {
+        selector: "edge.polymorphic",
+        style: {
+          "line-style": "dashed",
+          "line-color": "#B9C4CC",
+          "target-arrow-shape": "none",
+          "font-style": "italic",
+        },
+      },
+    ],
+    layout,
+    userZoomingEnabled: true,
+    userPanningEnabled: true,
+    boxSelectionEnabled: false,
+  });
+  registerHtmlLabels(cy);
+  return cy;
+}
+
+drawDiagram(
+  "db-diagram",
+  [
+    node("document", "table", "Document", [
+      "identifiant du document",
+      "nom du fichier",
+      "lien source",
+      "empreinte unique du fichier",
+      "origine",
+      "étiquette du dossier (toxique / non toxique)",
+      "source de l'étiquette",
+      "groupe de quasi-doublons",
+      "type de contrat (CDI, CDD, stage, alternance, temps partiel)",
+      "format du fichier",
+      "nombre de pages",
+      "OCR utilisé",
+      "texte nettoyé",
+      "jeu (train / dev / test)",
+      "date de collecte",
+    ]),
+    node("clause", "table", "Clause", [
+      "identifiant de la clause",
+      "position",
+      "titre",
+      "texte",
+      "thème",
+      "type de clause (non-concurrence, mobilité, …)",
+      "page",
+      "informations complémentaires",
+    ]),
+    node("contrat", "table", "Contrat", [
+      "identifiant du contrat (un seul contrat par document)",
+      "nom de l'employeur",
+      "secteur de l'employeur",
+      "taille de l'employeur",
+      "région de l'employeur",
+      "intitulé du poste",
+      "durée d'essai",
+      "préavis",
+      "durée hebdomadaire",
+      "jours de congés",
+      "salaire de base brut mensuel",
+      "taux horaire brut",
+      "ratio au SMIC",
+      "statut du chiffrage",
+      "taux de complétude",
+      "informations complémentaires",
+    ]),
+    node("toxicite", "table", "Évaluation Toxicité", [
+      "identifiant de l'évaluation",
+      "méthode",
+      "modèle",
+      "version du prompt",
+      "type de toxicité (saine, morale, juridique)",
+      "niveau (0 à 100)",
+      "justification",
+      "articles cités",
+      "validée manuellement",
+      "annotateur",
+      "date",
+      "une seule évaluation par clause et par méthode",
+    ]),
+    node("reference_juridique", "standalone", "Référence Juridique", [
+      "identifiant de la référence (aucun lien direct avec les autres tables)",
+      "type (article de loi / valeur de référence)",
+      "nom",
+      "texte",
+      "valeur",
+      "unité",
+      "date de début",
+      "date de fin",
+      "lien source",
+      "identifiant vectoriel",
+    ]),
+    node("controle_qualite", "standalone", "Contrôle Qualité", [
+      "identifiant du contrôle (aucun lien direct avec les autres tables)",
+      "entité contrôlée (document, clause ou contrat)",
+      "dimension contrôlée",
+      "règle",
+      "gravité (bloquant / avertissement)",
+      "message",
+      "date",
+    ]),
+    node(
+      "v_verdict_document",
+      "view",
+      "Verdict Document",
+      [
+        "document",
+        "étiquette du dossier",
+        "méthode",
+        "nombre de clauses",
+        "nombre de clauses toxiques",
+        "niveau maximal",
+        "niveau moyen",
+        "type de verdict",
+      ],
+      "(vue)",
+    ),
+    edge("clause", "document", "appartient à", "1,1", "0,N"),
+    edge("contrat", "document", "décrit", "1,1", "0,1"),
+    edge("toxicite", "clause", "évalue", "1,1", "0,N"),
+    edge("v_verdict_document", "document", "agrège", null, null, "derived"),
+    edge("v_verdict_document", "clause", "agrège", null, null, "derived"),
+    edge("v_verdict_document", "toxicite", "agrège", null, null, "derived"),
+    edge("controle_qualite", "document", "peut contrôler (non contraint)", null, null, "polymorphic"),
+    edge("controle_qualite", "clause", "peut contrôler (non contraint)", null, null, "polymorphic"),
+    edge("controle_qualite", "contrat", "peut contrôler (non contraint)", null, null, "polymorphic"),
+  ],
+  { name: "breadthfirst", directed: true, roots: ["document"], spacingFactor: 1.6, animate: false },
+);
+
+drawDiagram(
+  "dwh-diagram",
+  [
+    node("fact_toxicite_clause", "fact", "Fait Toxicité Clause", [
+      "grain : une clause évaluée par une méthode",
+      "mesure : niveau de toxicité",
+      "mesure : clause toxique (oui / non)",
+      "aucune mesure de référence au niveau de la clause",
+    ]),
+    node("fact_verdict_document", "fact", "Fait Verdict Document", [
+      "grain : un document évalué par une méthode",
+      "mesure : niveau maximal",
+      "mesure : niveau moyen",
+      "mesure : nombre de clauses toxiques",
+      "verdict prédit",
+      "verdict de référence (étiquette du dossier)",
+      "prédiction correcte",
+    ]),
+    node("fact_contrat", "fact", "Fait Contrat", [
+      "grain : un contrat",
+      "mesure : salaire de base brut mensuel",
+      "mesure : taux horaire brut",
+      "mesure : ratio au SMIC",
+      "mesure : part variable",
+      "durée hebdomadaire",
+      "durée d'essai",
+      "préavis",
+      "congés",
+      "nombre de clauses",
+      "nombre de clauses toxiques",
+      "taux de complétude",
+      "sous le SMIC (oui / non)",
+    ]),
+    node("dim_document", "dim", "Dimension Document", [
+      "type de contrat",
+      "origine",
+      "étiquette du dossier",
+      "format du fichier",
+      "jeu",
+      "groupe",
+    ]),
+    node("dim_employeur", "dim", "Dimension Employeur", ["secteur", "taille", "région"]),
+    node("dim_clause", "dim", "Dimension Clause", ["type de clause", "thème", "position"]),
+    node("dim_methode", "dim", "Dimension Méthode", ["méthode", "modèle"]),
+    node("dim_toxicite", "dim", "Dimension Toxicité", ["type de toxicité", "tranche de niveau"]),
+    node("dim_date", "dim", "Dimension Date", ["date", "mois", "trimestre", "année"]),
+    edge("fact_toxicite_clause", "dim_clause", "concerne", "1,1", "0,N"),
+    edge("fact_toxicite_clause", "dim_document", "concerne", "1,1", "0,N"),
+    edge("fact_toxicite_clause", "dim_methode", "mesurée par", "1,1", "0,N"),
+    edge("fact_toxicite_clause", "dim_toxicite", "qualifiée par", "1,1", "0,N"),
+    edge("fact_toxicite_clause", "dim_date", "datée", "1,1", "0,N"),
+    edge("fact_verdict_document", "dim_document", "concerne", "1,1", "0,N"),
+    edge("fact_verdict_document", "dim_methode", "mesuré par", "1,1", "0,N"),
+    edge("fact_verdict_document", "dim_date", "daté", "1,1", "0,N"),
+    edge("fact_contrat", "dim_document", "concerne", "1,1", "0,1"),
+    edge("fact_contrat", "dim_employeur", "signé avec", "1,1", "0,N"),
+    edge("fact_contrat", "dim_date", "débute le", "0,1", "0,N"),
+  ],
+  {
+    name: "concentric",
+    concentric: (n) => (n.hasClass("fact") ? 2 : 1),
+    levelWidth: () => 1,
+    minNodeSpacing: 90,
+    animate: false,
+  },
+);
+</script>
 </body>
 </html>
