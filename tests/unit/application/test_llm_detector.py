@@ -98,11 +98,14 @@ def test_cited_article_absent_from_the_provided_articles_is_rejected() -> None:
         detector.detect(CLAUSE)
 
 
-def test_any_citation_is_rejected_when_no_article_is_provided() -> None:
+def test_any_citation_falls_back_to_healthy_when_no_article_is_provided() -> None:
     detector = build(FakeLLMClient([answer(cited_articles=["L3121-1"])]), rag=False)
 
-    with pytest.raises(DetectionRejectedError):
-        detector.detect(CLAUSE)
+    result = detector.detect(CLAUSE)
+
+    assert result.toxicity_type is ToxicityType.HEALTHY
+    assert result.level == ToxicityLevel(0)
+    assert result.cited_sources == ()
 
 
 @pytest.mark.parametrize(

@@ -181,6 +181,16 @@ class LlmRagFewshotDetector:
         provided = {_normalize(number): number for number in articles}
         unknown = [item for item in cited if _normalize(item) not in provided]
         if unknown:
+            if not articles:
+                # Sans RAG, aucune référence n'est vérifiable : une citation invérifiable ne
+                # peut pas fonder un verdict toxique, donc la clause retombe saine plutôt
+                # que d'être rejetée.
+                return ClauseDetection(
+                    ToxicityType.HEALTHY,
+                    ToxicityLevel(MIN_LEVEL),
+                    "Citation d'article non vérifiable en l'absence de référentiel fourni ; "
+                    "clause reclassée saine par défaut.",
+                )
             raise DetectionRejectedError(f"Articles cités absents des articles fournis : {unknown}")
         return ClauseDetection(
             toxicity_type,
