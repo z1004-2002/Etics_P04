@@ -5,7 +5,7 @@ from typing import Protocol
 
 from etics.application.dto import DetectionDocument, TrainingReport, TrainingSample
 from etics.domain.services.splitting import SplitItem
-from etics.domain.value_objects import Split
+from etics.domain.value_objects import AssessmentSource, Split
 
 
 class SplitRepository(Protocol):
@@ -27,6 +27,12 @@ class DetectionRepository(Protocol):
 
     def clause_texts_outside_train(self) -> list[str]:
         """Textes des clauses des documents `dev` et `test`, pour détecter une fuite few-shot."""
+        ...
+
+    def scored_document_ids(
+        self, split: Split, source: AssessmentSource, model: str, prompt_version: str
+    ) -> set[int]:
+        """Documents du split déjà entièrement évalués par cette méthode exacte (reprise)."""
         ...
 
 

@@ -74,6 +74,44 @@ def test_training_samples_only_come_from_the_train_split(engine: Engine) -> None
     assert len(detection.clause_texts_outside_train()) == 2 * len(held_out)
 
 
+def test_scored_document_ids_requires_every_clause_scored_by_the_exact_same_method(
+    engine: Engine,
+) -> None:
+    scored_id = ingest(engine, 1, LabelDataset.TOXIC)
+    partial_id = ingest(engine, 2, LabelDataset.TOXIC)
+    PostgresSplitRepository(engine).assign({scored_id: Split.DEV, partial_id: Split.DEV})
+    detection = PostgresDetectionRepository(engine)
+    toxicity = PostgresToxicityRepository(engine)
+    clauses_by_document = {
+        d.document_id: d.clauses for d in detection.documents_in_split(Split.DEV)
+    }
+
+    def score(document_id: int, clause_index: int, *, model: str = "m1") -> None:
+        clause_id = clauses_by_document[document_id][clause_index].clause_id
+        assert clause_id is not None
+        toxicity.save(
+            [
+                ToxicityAssessment(
+                    clause_id=clause_id,
+                    source=AssessmentSource.LLM_ZERO,
+                    toxicity_type=ToxicityType.HEALTHY,
+                    level=ToxicityLevel(0),
+                    justification="ok",
+                    model=model,
+                    prompt_version="v1",
+                )
+            ]
+        )
+
+    score(scored_id, 0)
+    score(scored_id, 1)
+    score(partial_id, 0)
+
+    scored = detection.scored_document_ids(Split.DEV, AssessmentSource.LLM_ZERO, "m1", "v1")
+
+    assert scored == {scored_id}
+
+
 def test_assessments_are_written_once_per_clause_source_model_and_version(
     engine: Engine,
 ) -> None:

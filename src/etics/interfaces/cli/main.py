@@ -464,6 +464,7 @@ def _format_detection(report: DetectionReport) -> str:
     lines.append(
         f"Méthode {report.method}, split {report.split.value} : "
         f"{len(report.documents)} document(s), {total} clause(s)."
+        + (f" {report.nb_skipped} déjà traité(s), ignoré(s)." if report.nb_skipped else "")
     )
     if report.plan is not None:
         plan = report.plan

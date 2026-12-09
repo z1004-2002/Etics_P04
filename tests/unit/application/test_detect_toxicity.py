@@ -139,6 +139,43 @@ def test_empty_split_is_an_error() -> None:
         use_case.execute(Split.DEV)
 
 
+def test_a_fully_scored_document_is_skipped_without_calling_the_detector() -> None:
+    detector = FakeDocumentDetector([[hit(10), hit(70)]])
+    toxicity = InMemoryToxicityRepository()
+    use_case = DetectToxicity(
+        repository=InMemoryDetectionRepository(
+            {Split.DEV: [document(1), document(2)]}, already_scored={Split.DEV: {1}}
+        ),
+        toxicity=toxicity,
+        detector=detector,
+        policy=MaxLevelPolicy(threshold=50),
+    )
+
+    report = use_case.execute(Split.DEV)
+
+    assert [d.document_id for d in detector.documents] == [2]
+    assert report.nb_skipped == 1
+    assert [item.document_id for item in report.documents] == [2]
+
+
+def test_dry_run_also_skips_already_scored_documents_in_its_plan() -> None:
+    plan = DetectionPlan("fake", 2, 0, 400)
+    detector = FakeDocumentDetector([], plan=plan)
+    use_case = DetectToxicity(
+        repository=InMemoryDetectionRepository(
+            {Split.DEV: [document(1), document(2)]}, already_scored={Split.DEV: {1}}
+        ),
+        toxicity=InMemoryToxicityRepository(),
+        detector=detector,
+        policy=MaxLevelPolicy(threshold=50),
+    )
+
+    report = use_case.execute(Split.DEV, dry_run=True)
+
+    assert report.nb_skipped == 1
+    assert [item.document_id for item in report.documents] == [2]
+
+
 class RejectingDetector:
     source = AssessmentSource.LLM_ZERO
     model = "m"

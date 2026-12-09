@@ -15,7 +15,7 @@ from etics.application.evaluation import (
 from etics.application.review_sample import FlaggedClause
 from etics.domain.entities import Contract, LegalReference, ToxicityAssessment
 from etics.domain.services.splitting import SplitItem
-from etics.domain.value_objects import Split
+from etics.domain.value_objects import AssessmentSource, Split
 
 MESSAGE = "DATABASE_URL n'est pas défini (voir .env.example) : la base est requise."
 
@@ -66,6 +66,11 @@ class UnconfiguredDetectionRepository:
         raise ConfigurationError(MESSAGE)
 
     def clause_texts_outside_train(self) -> list[str]:
+        raise ConfigurationError(MESSAGE)
+
+    def scored_document_ids(
+        self, split: Split, source: AssessmentSource, model: str, prompt_version: str
+    ) -> set[int]:
         raise ConfigurationError(MESSAGE)
 
 

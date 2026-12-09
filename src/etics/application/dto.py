@@ -324,6 +324,7 @@ class DetectionReport:
     plan: DetectionPlan | None = None
     stopped_reason: str | None = None
     dry_run: bool = False
+    nb_skipped: int = 0  # documents déjà entièrement évalués par cette méthode, non rejoués
 
 
 @dataclass(frozen=True)

@@ -43,7 +43,12 @@ class DetectToxicity:
         documents = self._repository.documents_in_split(split)
         if not documents:
             raise NotFoundError(f"Aucun document dans le split `{split.value}`.")
-        limited, truncated = _limit(documents, max_clauses)
+        already_scored = self._repository.scored_document_ids(
+            split, self._detector.source, self._detector.model, self._detector.prompt_version
+        )
+        pending = [d for d in documents if d.document_id not in already_scored]
+        nb_skipped = len(documents) - len(pending)
+        limited, truncated = _limit(pending, max_clauses)
         method = self._detector.source.value
         if dry_run:
             summary = tuple(
@@ -51,7 +56,9 @@ class DetectToxicity:
                 for d in limited
             )
             plan = self._detector.plan(limited)
-            return DetectionReport(method, split, summary, plan=plan, dry_run=True)
+            return DetectionReport(
+                method, split, summary, plan=plan, dry_run=True, nb_skipped=nb_skipped
+            )
         results: list[DocumentDetection] = []
         stopped: str | None = None
         for document in limited:
@@ -63,7 +70,9 @@ class DetectToxicity:
                 stopped = str(error)
                 logger.warning("Arrêt de la détection : %s", error)
                 break
-        return DetectionReport(method, split, tuple(results), stopped_reason=stopped)
+        return DetectionReport(
+            method, split, tuple(results), stopped_reason=stopped, nb_skipped=nb_skipped
+        )
 
     def _detect_one(self, document: DetectionDocument, *, complete: bool) -> DocumentDetection:
         outcomes = self._detector.detect_document(document)

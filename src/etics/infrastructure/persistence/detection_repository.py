@@ -9,7 +9,7 @@ from sqlalchemy import Engine, text
 from etics.application.dto import DetectionDocument, TrainingSample
 from etics.domain.entities import Clause, Contract
 from etics.domain.services.splitting import SplitItem
-from etics.domain.value_objects import LabelDataset, Split
+from etics.domain.value_objects import AssessmentSource, LabelDataset, Split
 from etics.infrastructure.persistence import mapping
 
 _LABELED = text(
@@ -42,6 +42,18 @@ _OUTSIDE_TRAIN = text(
     """
     SELECT c.text FROM clause c JOIN document d ON d.document_id = c.document_id
     WHERE d.split IN ('dev', 'test')
+    """
+)
+_SCORED_DOCUMENTS = text(
+    """
+    SELECT c.document_id
+    FROM clause c
+    JOIN document d ON d.document_id = c.document_id
+    LEFT JOIN toxicite t ON t.clause_id = c.clause_id
+        AND t.source = :source AND t.modele = :modele AND t.prompt_version = :prompt_version
+    WHERE d.split = :split
+    GROUP BY c.document_id
+    HAVING COUNT(*) = COUNT(t.clause_id)
     """
 )
 
@@ -99,6 +111,19 @@ class PostgresDetectionRepository:
     def clause_texts_outside_train(self) -> list[str]:
         with self._engine.connect() as connection:
             return [str(value) for value in connection.execute(_OUTSIDE_TRAIN).scalars()]
+
+    def scored_document_ids(
+        self, split: Split, source: AssessmentSource, model: str, prompt_version: str
+    ) -> set[int]:
+        params = {
+            "split": split.value,
+            "source": source.value,
+            "modele": model,
+            "prompt_version": prompt_version,
+        }
+        with self._engine.connect() as connection:
+            rows = connection.execute(_SCORED_DOCUMENTS, params).scalars().all()
+        return {int(value) for value in rows}
 
     def _load(
         self, split: Split

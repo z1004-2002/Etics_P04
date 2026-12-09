@@ -305,11 +305,22 @@ class InMemorySplitRepository:
 class InMemoryDetectionRepository:
     """Documents rangés par split ; `training_samples` ne renvoie que le split `train`."""
 
-    def __init__(self, by_split: Mapping[Split, Sequence[DetectionDocument]]) -> None:
+    def __init__(
+        self,
+        by_split: Mapping[Split, Sequence[DetectionDocument]],
+        *,
+        already_scored: Mapping[Split, set[int]] | None = None,
+    ) -> None:
         self._by_split = {split: list(docs) for split, docs in by_split.items()}
+        self._already_scored = dict(already_scored or {})
 
     def documents_in_split(self, split: Split) -> list[DetectionDocument]:
         return self._by_split.get(split, [])
+
+    def scored_document_ids(
+        self, split: Split, source: AssessmentSource, model: str, prompt_version: str
+    ) -> set[int]:
+        return set(self._already_scored.get(split, set()))
 
     def training_samples(self) -> list[TrainingSample]:
         return [
