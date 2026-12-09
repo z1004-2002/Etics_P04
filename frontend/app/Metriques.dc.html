@@ -28,6 +28,11 @@ th{color:var(--muted);font-weight:600;background:#FAFCFD}
 .ci{color:var(--muted);font-size:11px}
 .note{font-size:12px;color:var(--muted)}
 .warn{background:#FFF3DC;border:1px solid #F0D49A;border-radius:10px;padding:10px 14px;font-size:13px}
+tr.chosen td{background:#FCE4EF;border-bottom-color:#F3A8CB}
+tr.best td{background:#E1F0F5;border-bottom-color:#9FD0E3}
+.legend{display:flex;gap:16px;font-size:12px;color:var(--muted);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.swatch{width:12px;height:12px;border-radius:3px;display:inline-block}
 :focus-visible{outline:3px solid var(--pink);outline-offset:2px}
 </style>
 </head>
@@ -53,6 +58,10 @@ th{color:var(--muted);font-weight:600;background:#FAFCFD}
 <div class="toolbar">
 Split
 <select id="split"><option value="dev">dev</option><option value="test">test</option></select>
+<div class="legend">
+<span><span class="swatch" style="background:#EC3A82"></span>méthode retenue</span>
+<span><span class="swatch" style="background:#0A6E96"></span>meilleur F1 (couverture complète)</span>
+</div>
 </div>
 
 <div id="warning"></div>
@@ -70,11 +79,16 @@ const $ = (id) => document.getElementById(id);
 const fmt = (v) => (v === null || v === undefined ? "n/d" : v.toFixed(2));
 const ci = (c) => (c ? `<span class="ci">[${c.lower.toFixed(2)}–${c.upper.toFixed(2)}]</span>` : "");
 
-function row(m) {
+const CHOSEN_SOURCE = "llm_rag_fewshot";
+const CHOSEN_MODEL = "openai/gpt-oss-120b";
+
+function row(m, isBest) {
   const p = m.confusion ? m.confusion.precision : null;
   const r = m.confusion ? m.confusion.recall : null;
   const f1 = m.confusion ? m.confusion.f1 : null;
-  return `<tr>
+  const isChosen = m.source === CHOSEN_SOURCE && m.modele === CHOSEN_MODEL;
+  const cls = [isChosen && "chosen", isBest && "best"].filter(Boolean).join(" ");
+  return `<tr class="${cls}">
     <td>${m.source}${m.modele ? " · " + m.modele : ""}</td>
     <td>${fmt(p)} ${ci(m.precision_ci)}</td>
     <td>${fmt(r)} ${ci(m.recall_ci)}</td>
@@ -85,11 +99,24 @@ function row(m) {
   </tr>`;
 }
 
+function bestIndex(methods) {
+  // Le meilleur F1 n'a de sens qu'avec une couverture complète (sinon un fragment
+  // de documents plus faciles gonfle artificiellement le score).
+  return methods.reduce((best, m, i) => {
+    const complete = m.documents_scored === m.documents_in_split;
+    const f1 = m.confusion ? m.confusion.f1 : null;
+    if (!complete || f1 === null) return best;
+    if (best === -1 || f1 > methods[best].confusion.f1) return i;
+    return best;
+  }, -1);
+}
+
 async function load() {
   $("warning").innerHTML = "";
   try {
     const body = await window.EticsApi.getMetrics({split: $("split").value});
-    $("rows").innerHTML = body.methods.map(row).join("");
+    const best = bestIndex(body.methods);
+    $("rows").innerHTML = body.methods.map((m, i) => row(m, i === best)).join("");
   } catch (e) {
     $("warning").innerHTML = `<p class="warn">${e.message}</p>`;
     $("rows").innerHTML = "";
