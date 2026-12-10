@@ -425,17 +425,38 @@ la détection (\texttt{LLM\_MAX\_CALLS\_PER\_RUN}, \texttt{LLM\_TOKEN\_BUDGET}).
 démonstration) en constituent le livrable central~; les notes ci-dessous (ADR, schémas) l'accompagnent sans s'y
 substituer.
 
-\textbf{Démonstration reproductible.} Le script \texttt{make demo} exécute le pipeline complet (ingestion,
-extraction, détection, évaluation) sur un corpus synthétique (12 contrats, 6 clauses toxiques distinctes et leurs
-6 équivalents sains), dans une base dédiée, avec un moteur LLM factice (\texttt{LLM\_BACKEND=stub}) ne nécessitant
-aucune clé d'API, puis sert le front sur un port dédié (\url{http://localhost:8081}). Il permet à un tiers de
-reproduire la démonstration sans accès aux données réelles ni aux services externes. Le contenu de cette base de
-démonstration (schéma opérationnel et entrepôt, section~\ref{sec:modele-dwh}) est en outre exporté en
-\texttt{INSERT} SQL rejouables dans \texttt{sql/demo\_seed.sql}~: un clone du dépôt peut charger ce fichier après
-\texttt{sql/schema\_bd.sql} et \texttt{sql/schema\_dwh.sql} pour retrouver, sans exécuter le pipeline ni appeler de
-LLM, les mêmes 12~documents synthétiques, leurs clauses et verdicts de détection~; les interfaces des
-figures~\ref{fig:ui-documents} à~\ref{fig:ui-import} ci-dessus restent, elles, des captures sur le corpus réel
-(198~documents) décrit section~\ref{sec:donnees-experimentation}.
+\textbf{Lancer la démonstration dans son navigateur.} Prérequis~: Python~$\geq$~3.11, \texttt{make}, \texttt{git}
+et une instance PostgreSQL démarrée et accessible (\texttt{make install} installe le projet et ses dépendances
+Python, pas un serveur PostgreSQL). Depuis un clone du dépôt~:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \texttt{git clone https://github.com/z1004-2002/Etics\_P04.git \&\& cd Etics\_P04}
+  \item \texttt{make install} (crée l'environnement virtuel et installe le projet)
+  \item \texttt{cp .env.example .env}, puis renseigner \texttt{DATABASE\_URL}~; \texttt{GROQ\_API\_KEY} est
+    optionnelle (voir plus bas)
+  \item \texttt{make demo}~: génère le corpus synthétique, crée une base dédiée (\texttt{<nom>\_demo}, jamais la
+    base réelle), exécute tout le pipeline (ingestion, qualité, détection, évaluation, entrepôt, référentiel),
+    puis sert le front sur \url{http://localhost:8081}
+  \item ouvrir \url{http://localhost:8081} dans un navigateur~: les mêmes pages qu'aux figures
+    \ref{fig:ui-documents} à~\ref{fig:ui-import} s'affichent, avec les 12~documents de démonstration déjà chargés
+  \item onglet \textbf{Import}~: déposer un nouveau contrat (PDF, DOCX ou TXT) en mode « Analyser »~: le verdict de
+    toxicité, le score et les justifications s'affichent sous la ligne du fichier dès que l'analyse se termine,
+    sans étape manuelle supplémentaire.
+\end{enumerate}
+Sans \texttt{GROQ\_API\_KEY}, \texttt{make demo} bascule automatiquement sur un moteur LLM factice
+(\texttt{LLM\_BACKEND=stub})~: le pipeline et l'import fonctionnent de bout en bout sans clé ni coût, mais le
+verdict obtenu sur un contrat importé n'est alors pas exploitable, la méthode de production
+(\texttt{llm\_rag\_fewshot}) étant fondée sur un LLM~; avec une clé réelle, chaque clause du contrat importé
+déclenche un appel LLM effectif, plafonné par \texttt{LLM\_MAX\_CALLS\_PER\_RUN}.
+
+\textbf{Rejouer les résultats sans pipeline ni LLM.} Le contenu de la base de démonstration ci-dessus (12 contrats,
+6 clauses toxiques distinctes et leurs 6 équivalents sains~; schéma opérationnel et entrepôt,
+section~\ref{sec:modele-dwh}) est aussi exporté en \texttt{INSERT} SQL rejouables dans
+\texttt{sql/demo\_seed.sql}~: un clone du dépôt peut charger ce fichier après \texttt{sql/schema\_bd.sql} et
+\texttt{sql/schema\_dwh.sql} pour retrouver les mêmes documents, clauses et verdicts de détection sans exécuter
+\texttt{make demo} ni appeler de LLM (utile pour n'inspecter que les données, par exemple avec \texttt{make api}
+seul). Les interfaces des figures~\ref{fig:ui-documents} à~\ref{fig:ui-import} ci-dessus restent, elles, des
+captures sur le corpus réel (198~documents) décrit section~\ref{sec:donnees-experimentation}, distinct de ce
+corpus de démonstration synthétique.
 
 \textbf{Référentiel juridique réel.} 1~006 articles des Livres~I et~II du Code du travail ont été chargés et
 indexés (\texttt{etics reference load}), rendant la portée \emph{droit} du chatbot et la méthode \url{llm_rag}
