@@ -6,6 +6,7 @@ détection, les interfaces produites par le projet (API, front, chatbot) et les 
 projet.
 
 \section{Données d'expérimentation}
+\label{sec:donnees-experimentation}
 
 Les jeux \texttt{dev} et \texttt{test} contiennent chacun 20 documents (contrats de travail), répartis à parts
 égales (10/10) entre les dossiers \texttt{toxique} et \texttt{non\_toxique} selon le découpage stratifié et groupé
@@ -79,7 +80,8 @@ juridiques que par la connaissance implicite du modèle ; \url{llm_rag_fewshot/g
 de toxicité juridique sur des articles du Code du travail effectivement cités et vérifiés par le code
 (chapitre~\ref{chap:methodologie}), ce qui rend chaque décision contrôlable a posteriori, une exigence jugée
 prioritaire sur un gain de F1 de quelques points, dans un système dont les verdicts peuvent être contestés. Ce
-choix est documenté dans l'ADR~0004 (\url{docs/adr/0004-choix-methode-production.md}).
+choix est documenté dans une note de décision d'architecture conservée dans le dépôt (ADR~0004), qui retrace cet
+arbitrage entre explicabilité et score brut.
 \end{sloppypar}
 
 \subsection{Confirmation sur le jeu de test}
@@ -167,6 +169,22 @@ inverse
 exactement le compromis du seuil~85~:
 \end{sloppypar}
 
+\begin{sqlquery}
+\begin{verbatim}
+SELECT dd.split, dm.source, dm.modele,
+       count(*) FILTER (WHERE fv.is_toxique_ref AND fv.is_toxique_pred)         AS vp,
+       count(*) FILTER (WHERE NOT fv.is_toxique_ref AND fv.is_toxique_pred)     AS fp,
+       count(*) FILTER (WHERE fv.is_toxique_ref AND NOT fv.is_toxique_pred)     AS fn,
+       count(*) FILTER (WHERE NOT fv.is_toxique_ref AND NOT fv.is_toxique_pred) AS vn
+FROM dwh.fact_verdict_document fv
+JOIN dwh.dim_document dd ON dd.document_key = fv.document_key
+JOIN dwh.dim_methode  dm ON dm.methode_key  = fv.methode_key
+WHERE dd.split IN ('dev', 'test')
+GROUP BY dd.split, dm.source, dm.modele
+ORDER BY dm.source, dm.modele, dd.split;
+\end{verbatim}
+\end{sqlquery}
+
 \begin{table}[H]
   \centering
   \caption{Verdict sans seuil contre verdict calibré, méthode de production.}
@@ -209,6 +227,24 @@ devinée ». Cinq des treize types n'apparaissent même jamais dans ce corpus (a
 non\_debauchage, delegation\_pouvoirs). Sur les huit types effectivement présents, les méthodes ne convergent pas~:
 \end{sloppypar}
 
+\begin{sqlquery}
+\begin{verbatim}
+SELECT dm.source, dm.modele, dc.type_clause,
+       count(*) AS n_clauses,
+       count(*) FILTER (WHERE ftc.is_toxique) AS n_signalees,
+       round(100.0 * count(*) FILTER (WHERE ftc.is_toxique)
+             / count(*), 1) AS pct_signalees
+FROM dwh.fact_toxicite_clause ftc
+JOIN dwh.dim_clause   dc ON dc.clause_key   = ftc.clause_key
+JOIN dwh.dim_methode  dm ON dm.methode_key  = ftc.methode_key
+JOIN dwh.dim_document dd ON dd.document_key = ftc.document_key
+WHERE dd.split IN ('dev', 'test') AND dm.source <> 'regles'
+GROUP BY dm.source, dm.modele, dc.type_clause
+HAVING count(*) >= 3
+ORDER BY dc.type_clause, pct_signalees DESC;
+\end{verbatim}
+\end{sqlquery}
+
 \begin{table}[H]
   \centering
   \caption{Part des clauses signalées (non saines) par type, sur \texttt{dev}+\texttt{test}.}
@@ -245,6 +281,23 @@ Le niveau maximal et minimal attribué à une même clause, toutes méthodes con
 tout repère de catégorie, cohérent avec l'hypothèse que la typologie aide à stabiliser le jugement du modèle.
 \end{sloppypar}
 
+\begin{sqlquery}
+\begin{verbatim}
+SELECT dd.document_id, dc.clause_id, dc.type_clause,
+       max(ftc.level_pct) - min(ftc.level_pct) AS ecart,
+       count(DISTINCT ftc.methode_key) AS nb_methodes
+FROM dwh.fact_toxicite_clause ftc
+JOIN dwh.dim_clause   dc ON dc.clause_key   = ftc.clause_key
+JOIN dwh.dim_document dd ON dd.document_key = ftc.document_key
+JOIN dwh.dim_methode  dm ON dm.methode_key  = ftc.methode_key
+WHERE dd.split IN ('dev', 'test') AND dm.source <> 'regles'
+GROUP BY dd.document_id, dc.clause_id, dc.type_clause
+HAVING count(DISTINCT ftc.methode_key) >= 4
+ORDER BY ecart DESC
+LIMIT 10;
+\end{verbatim}
+\end{sqlquery}
+
 \subsection{Piste explorée et non concluante~: SMIC et clauses toxiques}
 
 \begin{sloppypar}
@@ -259,6 +312,19 @@ du SMIC sur \texttt{dev}, plus haut sur \texttt{test}). Avec un effectif aussi r
 comme \textbf{non concluante}, et non comme une tendance~: elle illustre une limite d'échantillon
 (chapitre~\ref{chap:discussion}) plutôt qu'un résultat.
 \end{sloppypar}
+
+\begin{sqlquery}
+\begin{verbatim}
+SELECT dd.split, dd.label_dataset, fc.is_sous_smic, count(*) AS n,
+       round(avg(fc.nb_clauses_toxiques::numeric
+                 / NULLIF(fc.nb_clauses, 0)), 4) AS taux_moyen
+FROM dwh.fact_contrat fc
+JOIN dwh.dim_document dd ON dd.document_key = fc.document_key
+WHERE fc.is_sous_smic IS NOT NULL
+GROUP BY dd.split, dd.label_dataset, fc.is_sous_smic
+ORDER BY dd.split, dd.label_dataset, fc.is_sous_smic;
+\end{verbatim}
+\end{sqlquery}
 
 \section{Interfaces produites}
 
@@ -279,10 +345,50 @@ relecture, les métriques au niveau document avec IC95~\%, et l'import d'un nouv
 \textbf{Front web.} \texttt{frontend/app/} est la version de l'interface conçue par l'équipe (export Claude
 Design, \texttt{frontend/design/}, copie brute jamais modifiée) branchée sur l'API réelle via un client unique
 (\texttt{frontend/app/api.js}), sans aucune logique métier côté front. \texttt{make ui} sert l'API et le front
-ensemble sur \url{http://localhost:8080}. Quatre pages principales~: liste des documents avec filtres et export
-CSV, détail d'un document avec correction humaine d'une clause, panneau d'assistant conversationnel, et import
-d'un contrat. Un test de fumée et un test de contrat (tous les chemins utilisés par le front existent dans
-\url{docs/openapi.json}) couvrent cette intégration.
+ensemble sur \url{http://localhost:8080}. Six pages~: liste des documents avec filtres et export CSV, détail d'un
+document avec correction humaine d'une clause, file des désaccords entre méthodes, métriques au niveau document
+avec IC95~\%, assistant conversationnel ancré, et import d'un contrat. Un test de fumée et un test de contrat
+(tous les chemins utilisés par le front existent dans \url{docs/openapi.json}) couvrent cette intégration.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.92\textwidth]{img/interface_documents.png}
+  \caption{Liste des documents~: chaque ligne vient d'un appel à \url{GET /api/v1/documents} et affiche, par
+  méthode sélectionnée, le niveau maximal et le verdict prédit. La colonne « verdict $\neq$ étiquette »
+  signale les désaccords entre le verdict prédit et l'étiquette du dossier d'origine (ici 92 sur 198), et la
+  dernière colonne les clauses où les méthodes elles-mêmes divergent (272).}
+  \label{fig:ui-documents}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{img/interface_document_detail.png}
+  \caption{Détail d'un document (\texttt{contrat\_alternance\_0097.pdf})~: chaque clause porte son score par
+  méthode et un formulaire de correction humaine (\url{POST /api/v1/clauses/{id}/review}). Cette correction
+  crée toujours une nouvelle ligne d'annotation, jamais un écrasement de la détection automatique~; elle alimente
+  ensuite les statistiques de désaccord vu en section~\ref{sec:exploitation-dwh}.}
+  \label{fig:ui-document-detail}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{img/interface_desaccords.png}
+  \caption{File des désaccords~: les clauses sont triées par écart décroissant entre le score le plus bas et le
+  plus haut parmi les méthodes (colonne « Écart »), non vérifiées en premier. Cette vue applicative est le
+  pendant, au niveau clause, de la requête d'entrepôt de la section~\ref{sec:exploitation-dwh} sur le désaccord
+  inter-méthodes.}
+  \label{fig:ui-desaccords}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{img/interface_metriques.png}
+  \caption{Métriques au niveau document pour le \texttt{split dev}, avec IC95~\% par bootstrap
+  (section~\ref{sec:protocole-evaluation}). On y retrouve les valeurs du tableau~\ref{tab:resultats-dev}~: la
+  ligne \texttt{llm\_rag\_fewshot} (méthode retenue en production) est surlignée en rose, la ligne de meilleur F1
+  (\texttt{llm\_rag} · \texttt{gpt-oss-120b}) en bleu.}
+  \label{fig:ui-metriques}
+\end{figure}
 
 \textbf{Chatbot ancré.} Le cas d'usage \texttt{AskQuestion} (\url{POST /api/v1/chat}, commande
 \texttt{etics chat ask}) répond à une question sur deux portées~: \emph{document} (contexte~: clauses les plus
@@ -291,23 +397,53 @@ ou \emph{droit du travail} (contexte~: articles du référentiel juridique index
 ni statistique sur le corpus, ne conserve aucun état côté serveur, et respecte les mêmes plafonds de sobriété que
 la détection (\texttt{LLM\_MAX\_CALLS\_PER\_RUN}, \texttt{LLM\_TOKEN\_BUDGET}).
 
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{img/interface_assistant.png}
+  \caption{Assistant IA sur un contrat ouvert~: le panneau de gauche affiche les champs extraits et les clauses
+  (ici « Non-concurrence » signalée « Toxique juridiquement -- 82~\% »), le panneau de droite porte la
+  conversation et des questions suggérées. Chaque réponse est bornée au contrat ouvert, jamais au corpus entier.}
+  \label{fig:ui-assistant}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.6\textwidth]{img/interface_import.png}
+  \caption{Import d'un contrat~: dépôt du fichier, choix du mode (« Analyser »~: anonymise, extrait, charge
+  en base puis détecte la toxicité~; « Simulation »~: contrôle sans rien écrire) et suivi de session.
+  L'analyse déclenche automatiquement la détection de toxicité (section~\ref{sec:exploitation-dwh})~: verdict,
+  score et justifications apparaissent sous la ligne du fichier dès que l'API répond, sans étape manuelle
+  supplémentaire.}
+  \label{fig:ui-import}
+\end{figure}
+
 \section{Autres résultats et livrables}
 
 \begin{sloppypar}
+\textbf{Dépôt du projet.} Le code source, les scripts SQL et ce rapport sont versionnés sur
+\url{https://github.com/z1004-2002/Etics_P04.git}. Le code et la base de données (schéma, données de
+démonstration) en constituent le livrable central~; les notes ci-dessous (ADR, schémas) l'accompagnent sans s'y
+substituer.
+
 \textbf{Démonstration reproductible.} Le script \texttt{make demo} exécute le pipeline complet (ingestion,
 extraction, détection, évaluation) sur un corpus synthétique (12 contrats, 6 clauses toxiques distinctes et leurs
 6 équivalents sains), dans une base dédiée, avec un moteur LLM factice (\texttt{LLM\_BACKEND=stub}) ne nécessitant
 aucune clé d'API, puis sert le front sur un port dédié (\url{http://localhost:8081}). Il permet à un tiers de
-reproduire la démonstration sans accès aux données réelles ni aux services externes.
+reproduire la démonstration sans accès aux données réelles ni aux services externes. Le contenu de cette base de
+démonstration (schéma opérationnel et entrepôt, section~\ref{sec:modele-dwh}) est en outre exporté en
+\texttt{INSERT} SQL rejouables dans \texttt{sql/demo\_seed.sql}~: un clone du dépôt peut charger ce fichier après
+\texttt{sql/schema\_bd.sql} et \texttt{sql/schema\_dwh.sql} pour retrouver, sans exécuter le pipeline ni appeler de
+LLM, les mêmes 12~documents synthétiques, leurs clauses et verdicts de détection~; les interfaces des
+figures~\ref{fig:ui-documents} à~\ref{fig:ui-import} ci-dessus restent, elles, des captures sur le corpus réel
+(198~documents) décrit section~\ref{sec:donnees-experimentation}.
 
 \textbf{Référentiel juridique réel.} 1~006 articles des Livres~I et~II du Code du travail ont été chargés et
 indexés (\texttt{etics reference load}), rendant la portée \emph{droit} du chatbot et la méthode \url{llm_rag}
 testables sur des données réelles plutôt que sur un échantillon synthétique.
 
-\textbf{Schémas, choix documentés et pistes d'amélioration.} Les quatre schémas finaux du projet
-(figures~\ref{fig:couches}, \ref{fig:flux}, \ref{fig:bd} et \ref{fig:dwh}, chapitre~\ref{chap:methodologie}), la
-justification du choix de méthode de production (ADR~0004,
-\url{docs/adr/0004-choix-methode-production.md}) et la liste des limites connues avec leurs pistes de correction
-(\url{docs/ameliorations_futures.md}) sont des livrables à part entière du projet, discutés plus en détail au
+\textbf{Schémas et choix documentés.} Les quatre schémas finaux du projet (figures~\ref{fig:couches},
+\ref{fig:flux}, \ref{fig:bd} et \ref{fig:dwh}, chapitre~\ref{chap:methodologie}) et la justification du choix de
+méthode de production (ADR~0004, ci-dessus) accompagnent le code et la base de données, qui restent le livrable
+central du projet~; les limites connues et les pistes de correction sont détaillées au
 chapitre~\ref{chap:discussion}.
 \end{sloppypar}

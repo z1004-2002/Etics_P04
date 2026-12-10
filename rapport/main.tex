@@ -38,6 +38,13 @@
 \fancyhead[R]{\small\textcolor{eticsmuted}{\leftmark}}
 \fancyfoot[C]{\thepage}
 
+\newcommand{\sqlrule}{\par\noindent{\color{eticsmuted}\rule{\textwidth}{0.4pt}}\par}
+\newenvironment{sqlquery}{%
+  \sqlrule\small\ttfamily
+}{%
+  \sqlrule
+}
+
 \title{ETICS}
 \author{}
 \date{}

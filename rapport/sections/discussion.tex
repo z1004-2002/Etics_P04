@@ -30,9 +30,30 @@ d'être transmise à un service externe.
 
 \section{Pistes d'amélioration}
 
-La liste complète, sourcée fichier par fichier, est tenue dans \url{docs/ameliorations_futures.md}. Les deux
-priorités les plus directes : élargir le corpus réel pour resserrer les intervalles de confiance, et calibrer les
-seuils aujourd'hui laissés à leur valeur par défaut plutôt que devinés.
+Au-delà des limites déjà listées ci-dessus, l'équipe a consigné dans le dépôt les points suivants, chacun sourcé
+(fichier, commande ou résultat de mesure) plutôt qu'estimé~:
+
+\begin{sloppypar}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Colonne \texttt{origine}} jamais renseignée à l'ingestion à ce jour~: la ventilation par origine
+    (\texttt{etics dataset report}, et le témoin anti-raccourci \texttt{etics dataset shortcuts}) reste incomplète
+    tant qu'elle ne l'est pas.
+  \item \textbf{Mentions obligatoires par type de contrat} (\texttt{config/quality.yaml}) encore vides~: le
+    contrôle qualité (chapitre~\ref{chap:methodologie}) ne peut pas encore vérifier leur présence.
+  \item \textbf{Anonymisation (M4)}~: les expressions régulières actuelles ne couvrent pas les adresses postales,
+    dates de naissance ni noms sans civilité. Un contrat réel contenant ces informations sous une forme non
+    reconnue les laisse non anonymisées avant tout envoi à un service externe~--~un point sensible au regard de la
+    règle permanente du projet sur l'anonymisation préalable.
+  \item \textbf{Schémas d'architecture} (couches, flux d'ingestion) sont des captures figées d'un outil de
+    diagramme, pas générées par le code~: à régénérer manuellement si l'architecture ou le pipeline changent.
+\end{itemize}
+\end{sloppypar}
+
+Les deux priorités les plus directes restent, comme indiqué ci-dessus~: élargir le corpus réel pour resserrer les
+intervalles de confiance, et calibrer les seuils aujourd'hui laissés à leur valeur par défaut plutôt que devinés.
+Au-delà du périmètre immédiat, l'équipe envisage d'étendre la même chaîne (extraction structurée, contrôle de
+qualité, détection LLM vérifiable) à d'autres contrats de la vie en société (assurance, bail, crédit,
+abonnement), mentionnés dans le sujet du projet mais hors périmètre des contrats de travail traités ici.
 
 \section{Apport par rapport à l'état de l'art}
 

@@ -293,6 +293,14 @@ L'ancien aperçu de l'export brut (`etics.interfaces.api.visual_app`, sans API r
 - Sans `GROQ_API_KEY`, bascule automatiquement sur `LLM_BACKEND=stub` (zéro clé requise, reproductible par un tiers) ; avec une clé, fait de vrais appels, plafonnés (`LLM_MAX_CALLS_PER_RUN=80`).
 - `demo/` et `data_demo/` sont régénérés à chaque exécution (ignorés par git).
 
+**Rejouer les résultats sans pipeline ni LLM.** Le contenu de la base de démo (schéma opérationnel et entrepôt)
+est exporté en instructions `INSERT` rejouables dans `sql/demo_seed.sql` (généré par `pg_dump --data-only
+--inserts --no-owner --no-privileges` sur la base `_demo`). Sur une base PostgreSQL vide et dédiée (jamais la base
+réelle du projet, pour les mêmes raisons que ci-dessus), un clone du dépôt peut charger `sql/schema_bd.sql`,
+`sql/schema_dwh.sql` puis `sql/demo_seed.sql`, dans cet ordre (`psql "$UNE_BASE_VIDE" -f sql/schema_bd.sql && psql
+"$UNE_BASE_VIDE" -f sql/schema_dwh.sql && psql "$UNE_BASE_VIDE" -f sql/demo_seed.sql`) pour retrouver les mêmes 12
+documents, leurs clauses et leurs verdicts de détection, sans exécuter `make demo` ni appeler de LLM.
+
 Limite connue : en mode `stub`, les méthodes LLM (`llm_zero`, `llm_rag_fewshot`) n'écrivent aucune évaluation exploitable (réponse hors schéma attendu) ; seules `regles` et `embeddings_ml` donnent un signal réel dans ce mode — attendu, cohérent avec la mise en garde déjà documentée sur `LLM_BACKEND=stub`.
 
 Fait pour M17 : tableau de résultats et limites sur données réelles (section « Résultats sur données réelles »
