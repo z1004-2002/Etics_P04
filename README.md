@@ -193,6 +193,16 @@ verdict de toxicité juridique qu'elle produit cite des articles du Code du trav
 code, ce que ne permet pas `llm_fewshot` seul. Décision et chiffres complets : [docs/adr/0004-choix-methode-production.md](docs/adr/0004-choix-methode-production.md).
 Intervalles de confiance à 95 % par bootstrap ; échantillons de 20 documents par split, donc intervalles larges.
 
+**Rejouer ces résultats sans pipeline ni LLM.** Les 40 documents `dev`+`test` ci-dessus (entièrement fabriqués,
+aucun contrat réel), leurs clauses et les verdicts des neuf combinaisons méthode/modèle sont exportés en
+instructions `INSERT` dans `sql/dev_test_seed.sql` (généré par `pg_dump --data-only --inserts` sur une copie
+filtrée de la base réelle, jamais la base elle-même). Sur une base PostgreSQL vide et dédiée, charger dans l'ordre
+`sql/schema_bd.sql`, `sql/schema_dwh.sql` puis `sql/dev_test_seed.sql` (`psql "$UNE_BASE_VIDE" -f
+sql/schema_bd.sql && psql "$UNE_BASE_VIDE" -f sql/schema_dwh.sql && psql "$UNE_BASE_VIDE" -f
+sql/dev_test_seed.sql`) donne exactement ce tableau et les requêtes d'entrepôt ci-dessus, et permet de relancer
+`etics evaluate` ou `make api`/`make ui` sans appeler de LLM. Le référentiel juridique réel (1 006 articles) n'est
+pas inclus dans cet export (hors périmètre, se recharge séparément avec de vrais PDF du Code du travail).
+
 ## API HTTP (M10, étendue en M16 et M19)
 
 `make api` lance l'API seule sur http://localhost:8001 ; Swagger sur `/docs`, contrat dans `docs/openapi.json` (`make openapi`). `make ui` lance la même API avec le front branché (`frontend/app/`) sur http://localhost:8080, même origine (voir « Front branché », M18).

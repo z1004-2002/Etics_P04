@@ -450,15 +450,18 @@ verdict obtenu sur un contrat importé n'est alors pas exploitable, la méthode 
 sur le contrat importé~: chaque clause déclenche alors un appel LLM effectif, plafonné par
 \texttt{LLM\_MAX\_CALLS\_PER\_RUN}.
 
-\textbf{Rejouer les résultats sans pipeline ni LLM.} Le contenu de la base de démonstration ci-dessus (12 contrats,
-6 clauses toxiques distinctes et leurs 6 équivalents sains~; schéma opérationnel et entrepôt,
-section~\ref{sec:modele-dwh}) est aussi exporté en \texttt{INSERT} SQL rejouables dans
-\texttt{sql/demo\_seed.sql}~: un clone du dépôt peut charger ce fichier après \texttt{sql/schema\_bd.sql} et
-\texttt{sql/schema\_dwh.sql} pour retrouver les mêmes documents, clauses et verdicts de détection sans exécuter
-\texttt{make demo} ni appeler de LLM (utile pour n'inspecter que les données, par exemple avec \texttt{make api}
-seul). Les interfaces des figures~\ref{fig:ui-documents} à~\ref{fig:ui-import} ci-dessus restent, elles, des
-captures sur le corpus réel (198~documents) décrit section~\ref{sec:donnees-experimentation}, distinct de ce
-corpus de démonstration synthétique.
+\textbf{Rejouer les résultats sans pipeline ni LLM.} Deux exports \texttt{INSERT} SQL rejouables accompagnent le
+dépôt (schéma opérationnel et entrepôt, section~\ref{sec:modele-dwh})~: \texttt{sql/demo\_seed.sql} (les
+12~contrats de \texttt{make demo} ci-dessus) et \texttt{sql/dev\_test\_seed.sql}, qui reprend cette fois les
+40~documents \texttt{dev}+\texttt{test} du corpus de ce chapitre (section~\ref{sec:donnees-experimentation}) avec
+toutes leurs clauses et leurs verdicts détectés par les neuf combinaisons méthode/modèle~: un clone du dépôt peut
+charger ce fichier après \texttt{sql/schema\_bd.sql} et \texttt{sql/schema\_dwh.sql} pour retrouver, sans exécuter
+le pipeline ni appeler de LLM, les mêmes données que celles des tableaux~\ref{tab:resultats-dev}
+et~\ref{tab:resultats-test} et des requêtes de la section~\ref{sec:exploitation-dwh}, et rejouer
+\texttt{etics evaluate} ou \texttt{make api}/\texttt{make ui} directement dessus. Ce corpus, comme celui de la
+démo, est entièrement fabriqué (aucun contrat réel)~; il ne contient en revanche pas le référentiel juridique
+réel (1~006 articles, ci-dessous), hors périmètre de cet export et rechargeable séparément avec de vrais PDF du
+Code du travail.
 
 \textbf{Référentiel juridique réel.} 1~006 articles des Livres~I et~II du Code du travail ont été chargés et
 indexés (\texttt{etics reference load}), rendant la portée \emph{droit} du chatbot et la méthode \url{llm_rag}
