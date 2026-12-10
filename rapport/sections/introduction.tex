@@ -1,25 +1,81 @@
-\chapter{Introduction}
+\chapter*{Introduction}
+\addcontentsline{toc}{chapter}{Introduction}
+\markboth{Introduction}{Introduction}
+\label{chap:introduction}
 
-Les contrats de la vie en société --- contrat de travail, bail, assurance, abonnement, crédit --- encadrent une
-grande partie des relations entre un professionnel et un particulier. Ces documents sont presque toujours
-rédigés par la partie la plus forte, dans un rapport de force souvent déséquilibré, et leur longueur comme leur
+\section*{Contexte}
+
+Les contrats de la vie en société (contrat de travail, bail, assurance, abonnement,...) encadrent une
+grande partie des relations entre un professionnel et un particulier. Ces documents sont presque toujours rédigés
+par la partie la plus forte, dans un rapport de force souvent déséquilibré, et leur longueur comme leur
 technicité en rendent la lecture difficile pour qui les signe. Une clause peut ainsi être parfaitement légale et
-pourtant déséquilibrée, floue ou pesante pour le salarié : c'est cette zone grise, entre conformité juridique et
+pourtant déséquilibrée, floue ou pesante pour le salarié~: c'est cette zone grise, entre conformité juridique et
 équité, que ce projet se propose d'instrumenter.
 
-Le projet ETICS (\emph{Des données non structurées vers les données structurées} --- \emph{Les LLM au service
-de la détection de la toxicité dans les contrats}) s'inscrit dans le projet annuel du Master 2 Informatique EID2
-de l'Université Sorbonne Paris Nord, encadré par M.\,F.~Boufarès, autour de la thématique \emph{Data for
-Ethics}. L'objectif est de construire, à partir de contrats de travail au format PDF, une chaîne complète
-d'ingénierie puis de science des données : extraction et structuration du texte, contrôle de qualité des données
-produites, puis détection et scoring de la toxicité de chaque clause par plusieurs méthodes (règles, apprentissage
-classique, grands modèles de langage avec ou sans recherche augmentée), comparées sur des critères communs.
+\begin{sloppypar}
+Le contrat de travail constitue un cas d'étude privilégié de cette asymétrie~: il engage durablement une personne,
+conditionne sa rémunération et ses conditions de travail, et est signé dans un contexte où le rapport de force
+favorise structurellement l'employeur, en particulier pour un premier emploi ou une situation de précarité. Faute
+d'un outil accessible d'évaluation, le signataire dispose rarement des moyens de mesurer, avant de s'engager, le
+déséquilibre réel d'une clause rédigée en termes juridiques et techniques.
+\end{sloppypar}
 
-% TODO : une fois le plan de rapport définitif validé avec l'encadrant, préciser ici le périmètre exact couvert
-% par ce document (modules M0 à M19 du cahier des charges) et son articulation avec la soutenance.
+\section*{Problématique}
 
-Ce rapport est structuré en quatre grandes parties. Le chapitre~\ref{chap:generalites} pose le contexte éthique et
-les définitions nécessaires (clause toxique, LLM, agent, RAG). Le chapitre~\ref{chap:methodologie} décrit
-l'architecture retenue, le pipeline de traitement et le protocole d'évaluation. Le chapitre~\ref{chap:experimentation}
-présente les résultats obtenus sur le jeu de données réel. Le chapitre~\ref{chap:discussion} discute les limites du
-système et les pistes d'amélioration, avant une conclusion générale.
+\begin{sloppypar}
+Ce déséquilibre resterait sans remède pratique tant qu'aucun outil ne permet au salarié, ou à qui l'assiste, de le
+mesurer avant la signature. Le projet ETICS (\emph{Des données non structurées vers les données structurées} :
+\emph{Les LLM au service de la détection de la toxicité dans les contrats})~\cite{boufares2026sujet} répond à ce
+constat en posant la question suivante~: comment transformer automatiquement des contrats de travail non
+structurés (PDF, DOCX, TXT) en données fiables et traçables, permettant de détecter et de justifier, de façon
+vérifiable, les clauses légales mais disproportionnées pour le salarié~?
+\end{sloppypar}
+
+Répondre à cette question se heurte à trois tensions, déjà identifiées dès le cadrage initial du projet. D'abord,
+les contrats réels sont hétérogènes dans leur format et leur rédaction (PDF numérisés, scans, mises en page
+variées), ce qui rend fragile toute extraction automatique des champs structurés. Ensuite, la toxicité d'une
+clause est contextuelle~: la frontière entre légal, abusif et non éthique reste floue et dépend du type de
+contrat, du poste et des circonstances, si bien qu'aucun seuil numérique ne peut à lui seul trancher. Enfin, la
+confiance dans un verdict automatique suppose de justifier chaque décision par une source vérifiable et de
+limiter les hallucinations d'un modèle de langage, plutôt que de produire un score opaque. Ces trois tensions
+(données non structurées, toxicité contextuelle, confiance) structurent l'ensemble des choix techniques
+retenus par le système.
+
+\section*{Objectifs}
+
+\begin{sloppypar}
+L'objectif général du projet est de concevoir un système qui transforme des contrats de travail en données
+structurées et fiables, puis évalue la toxicité de leurs clauses. Il se décline en quatre objectifs
+spécifiques~:
+\end{sloppypar}
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{O1 (extraire et structurer)} : passer d'un contrat au format PDF, DOCX ou TXT à une base de
+    données relationnelle, avec des champs structurés et leurs citations sources.
+  \item \textbf{O2 (garantir la qualité)} : mesurer et contrôler la qualité des données extraites selon des
+    dimensions reconnues (complétude, exactitude, validité, cohérence, unicité, traçabilité).
+  \item \textbf{O3 (détecter et scorer)} : classer chaque clause et lui attribuer un niveau de toxicité en
+    pourcentage, avec une justification vérifiable.
+  \item \textbf{O4 (évaluer et comparer)} : confronter plusieurs méthodes (règles, apprentissage classique,
+    LLM avec ou sans recherche augmentée) sur des critères communs, sans jamais ajuster un choix sur le jeu de
+    test.
+\end{itemize}
+
+\begin{sloppypar}
+Le système couvre, pour atteindre ces objectifs, l'ensemble des modules du cahier des charges du projet, de la
+mise en place du squelette applicatif jusqu'aux livrables finaux~: architecture Clean
+Architecture, pipeline d'ingestion piloté par un LLM, contrôles de qualité, référentiel juridique, six méthodes de
+détection comparées, évaluation \texttt{dev}/\texttt{test}, API, interface et chatbot ancré.
+\end{sloppypar}
+
+\section*{Plan du rapport}
+
+Ce rapport est structuré en quatre parties. Le chapitre~\ref{chap:generalites} pose le contexte éthique et les
+définitions nécessaires (clause toxique, LLM, agent, RAG), ainsi qu'un état de l'art succinct. Le
+chapitre~\ref{chap:methodologie} présente la méthodologie suivie~: méthodes de détection comparées, données,
+protocole d'évaluation et contrôles de qualité, puis l'architecture logicielle conçue pour mettre en œuvre cette
+démarche (flux de traitement d'un contrat, modèles de données, détail module par module au
+tableau~\ref{tab:modules}). Le chapitre~\ref{chap:experimentation} présente les données d'expérimentation, les
+résultats obtenus par les différentes méthodes, les interfaces produites et les autres résultats du projet. Le
+chapitre~\ref{chap:discussion} discute les limites du système et les pistes d'amélioration, avant une conclusion
+générale.

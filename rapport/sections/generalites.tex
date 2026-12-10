@@ -8,47 +8,381 @@ pouvoir de négociation très inégal entre l'employeur et le salarié, clauses 
 signataires comprennent réellement, ou encore clauses déséquilibrées qui profitent d'une situation de précarité
 (premier emploi, période d'essai, situation financière fragile). La distinction entre \emph{légalité} et
 \emph{éthique} est donc centrale au projet : la loi fixe un plancher, pas un plafond, et une clause peut être
-licite tout en restant disproportionnée pour le salarié.
+licite tout en restant disproportionnée pour le salarié. Le sujet du projet~\cite{boufares2026sujet} formule la
+même tension pour l'ensemble des \og contrats de la vie en société \fg{} (banque, assurance, bail, travail)~:
+équilibre entre les parties, transparence des clauses, justice et équité, protection des personnes vulnérables,
+usage des données personnelles et risque de discrimination sont autant de signaux qu'un contrat légal peut
+pourtant rester éthiquement problématique.
+
+\begin{sloppypar}
+Une clause de contrat de travail se lit en réalité sur deux plans distincts~\cite{toxicitemd}~: un \textbf{plan
+juridique} (la clause est illicite, disproportionnée ou unilatérale, et la loi peut l'écarter) et un
+\textbf{plan moral} (la clause est licite mais injuste, floue, déloyale ou écrasante, sans que la loi ne
+l'écarte nécessairement). Une clause moralement toxique mais licite reste en principe valable une fois signée~: le
+seul levier reste alors la relecture et la négociation avant signature, ce qui justifie de pouvoir détecter la
+toxicité d'une clause indépendamment de sa seule légalité.
+\end{sloppypar}
 
 \section{Qu'est-ce qu'une clause toxique ?}
+\label{sec:toxicite-clause}
 
 Le projet retient la définition opérationnelle suivante : \emph{est toxique toute clause d'un contrat de travail
 qui, par son contenu ou sa rédaction, fait peser sur le salarié une charge ou un risque durablement
 disproportionné, qu'elle soit illégale ou simplement injuste.} Trois niveaux sont distingués :
 
+\begin{sloppypar}
 \begin{itemize}[leftmargin=1.5em]
-  \item \textbf{Saine} --- licite et équilibrée (ex. mobilité limitée à une zone précise, objectifs écrits et
-    réalistes) ; aucun recours nécessaire.
-  \item \textbf{Toxique moralement} --- licite mais injuste, floue ou pesante (ex. « disponibilité selon les
-    besoins du service », « toutes tâches confiées ») ; à négocier avant signature.
-  \item \textbf{Toxique juridiquement} --- illicite ou manifestement disproportionnée (ex. renonciation aux
-    heures supplémentaires, amende contractuelle, clause de célibat) ; nulle de plein droit, recours possible
-    devant le conseil de prud'hommes.
+  \item \textbf{Saine} (0--30~\%) : licite et équilibrée (ex. mobilité limitée à une zone précise, objectifs
+    écrits et réalistes) ; aucun recours nécessaire.
+  \item \textbf{Toxique moralement} (31--70~\%) : licite mais injuste, floue ou pesante (ex. « disponibilité
+    selon les besoins du service », « toutes tâches confiées ») ; à négocier avant signature.
+  \item \textbf{Toxique juridiquement} (71--100~\%) : illicite ou manifestement disproportionnée (ex.
+    renonciation aux heures supplémentaires, amende contractuelle, clause de célibat) ; nulle de plein droit,
+    recours possible devant le conseil de prud'hommes.
 \end{itemize}
+\end{sloppypar}
 
-% TODO : reprendre ici, si l'encadrant le demande, les signaux d'alerte identifiés dans la présentation initiale
-% (asymétrie, proportionnalité, flou, vie personnelle, pression, transparence, expression).
+\begin{sloppypar}
+Sur le plan juridique, une clause toxique échoue à l'un de trois tests~\cite{toxicitemd}~: elle est
+\textbf{illicite} (contraire à la loi, à la convention collective ou à l'ordre public social, sanction~:
+nulle), \textbf{disproportionnée} (atteinte injustifiée aux droits et libertés, art.~L1121-1 du Code du
+travail~\cite{codetravail}, sanction~: privée d'effet ou réduite), ou \textbf{unilatérale} (l'employeur se
+réserve un pouvoir de modification sans l'accord du salarié, sanction~: inopposable). Ces trois sanctions
+(nullité, réduction, inopposabilité) sont distinctes d'un simple refus de signer~: une clause nulle ou
+inopposable disparaît ou ne peut être appliquée au salarié sans faire tomber le reste du contrat.
+\end{sloppypar}
 
-\section{LLM, agent, chatbot, RAG}
+\begin{sloppypar}
+Sept signaux d'alerte, identifiés dès la présentation initiale du
+projet~\cite{eticspresentation2026}, guident la qualification manuelle d'une clause avant toute automatisation~:
+\end{sloppypar}
 
-Le projet mobilise plusieurs briques d'intelligence artificielle dont il est utile de distinguer les rôles.
+\begin{sloppypar}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Asymétrie} : la clause n'engage que le salarié, ou l'engage dans des termes bien plus stricts
+    que l'employeur.
+  \item \textbf{Proportionnalité} : l'obligation imposée est hors de proportion avec l'intérêt légitime qu'elle
+    protège (ex. une clause de non-concurrence très large pour un poste peu stratégique).
+  \item \textbf{Flou} : la formulation est volontairement vague et laisse à l'employeur une marge
+    d'interprétation large (« toutes tâches confiées », « selon les besoins du service »).
+  \item \textbf{Vie personnelle} : la clause empiète sur la sphère privée du salarié (domicile, situation
+    familiale, réseaux sociaux personnels).
+  \item \textbf{Pression} : la clause est assortie d'une sanction disproportionnée ou d'une pression implicite
+    à l'accepter sans négociation possible.
+  \item \textbf{Transparence} : la clause est rédigée dans un langage technique ou juridique qui en rend la
+    portée réelle difficile à comprendre pour un non-spécialiste.
+  \item \textbf{Expression} : la clause restreint, au-delà de ce que la loi permet, la liberté d'expression du
+    salarié (hors et dans l'entreprise).
+\end{itemize}
+\end{sloppypar}
 
-\textbf{LLM} (\emph{Large Language Model}) : un modèle de langage de grande taille, entraîné sur de grands volumes
-de texte, capable de comprendre et de générer du langage naturel. Dans ETICS, un LLM lit le texte d'une clause et
-produit une évaluation structurée (type de toxicité, niveau, justification), sans jamais réécrire ni inventer le
-texte de la clause elle-même.
+Ces signaux ne constituent pas, à eux seuls, un verdict automatisable~: ils orientent la lecture humaine d'une
+clause et ont servi de repère qualitatif lors de la rédaction des prompts d'extraction et de détection
+(chapitre~\ref{chap:methodologie}), sans jamais être codés comme une règle numérique en dur, conformément à la
+règle du projet qui interdit tout seuil légal non sourcé.
 
-\textbf{Agent} : une entité qui enchaîne plusieurs tâches de façon autonome (lecture, extraction, structuration,
-contrôle qualité) en s'appuyant sur un ou plusieurs LLM. Le pipeline d'ingestion d'ETICS fonctionne comme un tel
-agent déterministe : chaque étape est testée indépendamment et le LLM n'intervient que là où le cahier des
-charges l'autorise explicitement.
+\section{Typologie des clauses étudiées}
+\label{sec:typologie-clauses}
 
-\textbf{Chatbot} : une interface conversationnelle, ici l'assistant du module M19, qui permet d'interroger la base
-de clauses et le référentiel juridique en langage naturel, sans enchaîner de tâches complexes par lui-même.
+Le schéma de données (section~\ref{sec:modele-bd}) restreint le champ \texttt{type\_clause} à treize valeurs,
+qui définissent le périmètre thématique couvert par l'extraction et la détection~:
 
-\textbf{RAG} (\emph{Retrieval-Augmented Generation}) : une méthode qui va chercher, avant de générer une réponse,
-les passages pertinents dans un corpus indexé --- ici le Code du travail --- afin que chaque verdict de toxicité
-juridique puisse être justifié par des articles réellement cités plutôt que par une connaissance implicite et
-invérifiable du modèle.
+\begin{sloppypar}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{non\_concurrence} : interdiction, après le départ du salarié, de travailler pour un concurrent
+    ou de créer une activité concurrente ; valable seulement si elle protège un intérêt légitime de l'entreprise,
+    est limitée dans le temps et l'espace, adaptée à l'emploi et assortie d'une contrepartie financière réelle,
+    sinon nulle~\cite{toxicitemd}.
+  \item \textbf{mobilite} : obligation d'accepter un changement de lieu de travail ; n'est opposable que si la
+    zone géographique est précisément définie et mise en œuvre de bonne foi (art.~L1222-1~\cite{codetravail}),
+    une zone floue ou extensible la rend inopposable.
+  \item \textbf{exclusivite} : interdiction d'exercer une autre activité professionnelle pendant le contrat ;
+    licite seulement si justifiée par la nature de la tâche et proportionnée au but recherché
+    (art.~L1121-1~\cite{codetravail}).
+  \item \textbf{confidentialite} : obligation de ne pas divulguer des informations de l'entreprise.
+  \item \textbf{dedit\_formation} : obligation de rembourser une formation en cas de départ anticipé ; valable
+    seulement pour une formation allant au-delà des obligations légales de l'employeur, pour un montant
+    proportionné à son coût réel~\cite{toxicitemd}.
+  \item \textbf{propriete\_intellectuelle} : cession à l'employeur des droits sur les créations du salarié.
+  \item \textbf{astreinte} : obligation de rester joignable et disponible en dehors des horaires de travail.
+  \item \textbf{teletravail} : modalités d'exercice du travail à distance.
+  \item \textbf{forfait} : décompte du temps de travail en jours plutôt qu'en heures ; exige un accord collectif
+    valide et un suivi effectif de la charge de travail (art.~L3121-58 et s.~\cite{codetravail}), sinon privé
+    d'effet.
+  \item \textbf{objectifs} : fixation d'objectifs professionnels conditionnant tout ou partie de la
+    rémunération ; un élément essentiel de la rémunération ne peut être modifié sans l'accord du salarié, et les
+    critères doivent être écrits, mesurables et communiqués à l'avance.
+  \item \textbf{remuneration\_variable} : part de la rémunération dépendant d'une performance ou d'un résultat ;
+    soumise à la même exigence de critères écrits et non modifiables unilatéralement que les objectifs.
+  \item \textbf{non\_debauchage} : interdiction de solliciter des salariés ou des clients de l'entreprise après
+    le départ.
+  \item \textbf{delegation\_pouvoirs} : transfert au salarié d'une partie des responsabilités et
+    de la responsabilité juridique qui y est attachée.
+\end{itemize}
+\end{sloppypar}
 
-% TODO : citer ici, si nécessaire, la fiche de sujet fournie par l'encadrant (cf. bibliographie).
+Ces treize types ne sont pas tous également exposés au risque de toxicité~: les clauses de non-concurrence, de
+mobilité, d'astreinte et de délégation de pouvoirs concentrent historiquement l'essentiel des litiges prud'homaux
+sur le déséquilibre contractuel, tandis que des clauses comme le télétravail ou les objectifs sont le plus souvent
+saines si elles restent précises et réciproques, ce qui n'exclut pas qu'une rédaction floue de l'une d'entre
+elles la rende toxique.
+
+\section{LLM}
+
+\begin{sloppypar}
+Le projet mobilise plusieurs briques d'intelligence artificielle dont il est utile de distinguer précisément les
+rôles, tant elles sont souvent confondues dans le langage courant. Cette section et les trois suivantes présentent
+chacune, dans l'ordre, le principe général du concept puis son rôle précis dans ETICS.
+\end{sloppypar}
+
+\subsection{Architecture~: le transformeur et l'auto-attention}
+\label{sec:llm-architecture}
+
+\begin{sloppypar}
+Un \textbf{LLM} (\emph{Large Language Model}) est un modèle de langage de grande taille, de type
+\emph{transformeur}~\cite{vaswani2017attention}~: le texte en entrée est découpé en unités (\emph{tokens}), chacune
+représentée par un vecteur numérique, puis traversée par des couches d'\emph{auto-attention} qui pondèrent
+l'influence de chaque token sur chaque autre, quelle que soit leur distance dans la phrase. Ce mécanisme remplace
+le traitement strictement séquentiel des architectures antérieures (RNN, LSTM) et permet au modèle de capter des
+dépendances longues (un pronom et son antécédent à dix phrases d'écart, par exemple) aussi facilement que des
+dépendances locales.
+\end{sloppypar}
+
+\subsection{Entraînement~: pré-entraînement puis alignement}
+
+\begin{sloppypar}
+L'entraînement se fait en deux temps. Le \emph{pré-entraînement} consiste à prédire, sur des volumes de texte
+considérables, le token suivant d'une séquence (ou un token masqué) ; le modèle n'apprend ici aucune tâche
+particulière, mais une distribution statistique du langage. L'\emph{alignement} qui suit (par exemple
+l'apprentissage par renforcement à partir de retours humains, RLHF) ajuste ensuite ce modèle brut pour qu'il
+réponde utilement à une instruction plutôt que de simplement continuer un texte. Un modèle dit \og de
+raisonnement \fg{} comme \texttt{gpt-oss}~\cite{gptoss2025} ajoute à cela un entraînement spécifique à produire des
+étapes intermédiaires explicites avant sa réponse finale.
+\end{sloppypar}
+
+\subsection{Limites~: hallucination et absence de déterminisme}
+\label{sec:llm-limites}
+
+\begin{sloppypar}
+Deux limites structurelles découlent directement de ce fonctionnement. D'abord, la génération reste
+\textbf{probabiliste}~: à chaque étape, le modèle tire le token suivant dans une distribution de probabilités
+plutôt que de calculer une réponse unique, ce qui rend deux exécutions du même prompt potentiellement différentes
+et empêche toute garantie de reproductibilité stricte. Ensuite, un LLM n'a accès à aucune mémoire factuelle
+vérifiable~: il ne \og sait \fg{} que ce que sa distribution d'entraînement rend statistiquement probable, ce qui
+peut produire une \textbf{hallucination} (une affirmation plausible mais fausse ou non étayée) formulée avec la
+même assurance qu'un fait exact. Ces deux limites, et non un manque de puissance du modèle, sont la raison pour
+laquelle ETICS ne lui confie jamais de décision finale.
+\end{sloppypar}
+
+\subsection{Rôle dans ETICS}
+
+\begin{sloppypar}
+Dans ETICS, un LLM n'est jamais sollicité en texte libre~: chaque appel reçoit un prompt versionné
+(\texttt{FilePromptProvider}) et doit répondre selon un schéma de sortie contraint, vérifié par le code à la
+réception, ce qui neutralise l'absence de déterminisme en rejetant toute réponse qui ne respecte pas le format
+attendu. Il intervient à deux endroits précis~: lors de l'extraction (regrouper les paragraphes en clauses, les
+typer, remplir les champs du contrat avec leur citation exacte) et lors de la détection (évaluer le type et le
+niveau de toxicité d'une clause, avec sa justification). Dans les deux cas, le LLM ne calcule jamais un montant,
+ne décide jamais d'un statut de chiffrage et n'écrit jamais lui-même le texte stocké d'une clause~: ces
+responsabilités restent toujours celles du code, précisément pour que le risque d'hallucination ne porte jamais
+sur une donnée exploitée telle quelle. Les modèles utilisés sont servis par l'API Groq (\texttt{gpt-oss-120b},
+\texttt{gpt-oss-20b}~\cite{gptoss2025}), sous des plafonds de sobriété explicites (\texttt{LLM\_MAX\_CALLS\_PER\_RUN},
+\texttt{LLM\_TOKEN\_BUDGET}) et un cache qui évite de rejouer un appel déjà fait.
+\end{sloppypar}
+
+\section{Agent}
+
+\subsection{De l'appel unique à l'enchaînement de tâches}
+
+\begin{sloppypar}
+Un \textbf{agent} se distingue d'un simple appel à un LLM par sa capacité à enchaîner plusieurs tâches de façon
+autonome~: lire un résultat intermédiaire, en déduire l'étape suivante, et répéter ce cycle jusqu'à ce que
+l'objectif initial soit atteint. Là où un appel unique transforme une entrée en une sortie en une seule fois, un
+agent boucle~: chaque itération peut changer la direction de la suivante, ce qui le rapproche d'un programme à
+contrôle dynamique plutôt que d'une simple fonction.
+\end{sloppypar}
+
+\subsection{Autonomie, outils et boucle de décision}
+
+\begin{sloppypar}
+Les architectures d'agents les plus courantes (par exemple le patron \emph{ReAct}~\cite{yao2022react}, qui alterne
+raisonnement et action) donnent au LLM lui-même le choix de l'outil à invoquer à chaque itération (recherche documentaire, appel
+d'API, exécution de code) et la décision d'arrêter la boucle lorsqu'il juge la tâche terminée. C'est cette
+délégation de contrôle --- le modèle décide \emph{quoi faire ensuite}, pas seulement \emph{quoi répondre} --- qui
+distingue un agent d'un LLM utilisé en appel unique, et qui expose directement le système aux deux limites vues en
+section~\ref{sec:llm-limites}~: une boucle sans déterminisme ni garantie factuelle peut diverger, répéter une
+action inutilement, ou s'arrêter sur un résultat halluciné sans que rien ne l'en empêche structurellement.
+\end{sloppypar}
+
+\subsection{Agent libre ou agent déterministe~: un choix de conception}
+
+\begin{sloppypar}
+Cette autonomie n'est pas obligatoire~: un système peut tout aussi bien enchaîner plusieurs étapes impliquant un
+LLM sans jamais lui laisser choisir l'étape suivante. C'est précisément ce que le projet choisit~: le pipeline
+d'ingestion d'ETICS fonctionne comme un agent \textbf{déterministe}, pas comme un agent au sens plein. Chaque étape
+est en outre testée indépendamment, ce qui rend le comportement du pipeline intégralement reproductible, condition
+jugée plus importante que la flexibilité d'un agent libre pour un système dont les verdicts doivent être
+contestables.
+\end{sloppypar}
+
+\subsection{Rôle dans ETICS}
+
+\begin{sloppypar}
+L'enchaînement des étapes d'ETICS (collecte, extraction du texte, anonymisation, extraction par LLM, validation,
+contrôle qualité, chargement, puis détection, évaluation et alimentation de l'entrepôt --- figure~\ref{fig:flux})
+est fixé par le code, jamais choisi par le modèle. Le LLM n'intervient que \emph{à l'intérieur} d'une étape
+précise, pour remplir une décision bornée (typer une clause, extraire un champ) ; il ne décide jamais quelle étape
+suivante exécuter, ni s'il faut invoquer un autre outil. Ce choix élimine par construction le risque de boucle
+divergente ou d'arrêt prématuré décrit ci-dessus, au prix d'une flexibilité moindre que celle d'un agent libre.
+\end{sloppypar}
+
+\section{Chatbot}
+
+\subsection{Une interface conversationnelle, avec ou sans mémoire}
+
+\begin{sloppypar}
+Un \textbf{chatbot} est une interface conversationnelle~: il reçoit une question en langage naturel et y répond en
+un tour, le plus souvent dans le cadre d'un échange à plusieurs tours successifs. Il peut y avoir, ou non, un
+historique~: certains chatbots conservent l'état d'une conversation côté serveur (une session), d'autres sont
+\emph{sans état} et reçoivent l'historique en entier à chaque appel, charge à l'appelant (le front, typiquement)
+de le conserver et de le renvoyer.
+\end{sloppypar}
+
+\subsection{La frontière avec un agent~: répondre, pas agir}
+
+\begin{sloppypar}
+La distinction avec un agent (section précédente) porte sur l'autonomie de décision, pas sur la présence d'une
+conversation~: un chatbot répond à une question en s'appuyant sur une recherche ou un contexte déjà bornés par le
+code applicatif, sans décider lui-même d'enchaîner plusieurs actions ni d'invoquer un outil de son propre chef.
+Un agent conversationnel (parfois appelé \emph{agentic chatbot}) existe aussi, à mi-chemin~: il garde l'interface
+d'un chatbot mais retrouve l'autonomie d'un agent pour atteindre sa réponse. ETICS ne retient aucune de ces deux
+variantes autonomes~: son assistant reste un chatbot au sens strict, cantonné à restituer un résultat de recherche
+déjà borné.
+\end{sloppypar}
+
+\subsection{Rôle dans ETICS}
+
+\begin{sloppypar}
+L'assistant d'ETICS (module M19, \texttt{AskQuestion}) couvre deux portées exclusives~: \emph{document} (clauses
+d'un contrat ouvert, par proximité sémantique \texttt{e5}, et champs de son contrat structuré, hors
+\texttt{label\_dataset}) ou \emph{droit} (articles du référentiel juridique, en l'absence de document ouvert). Il
+ne génère jamais de requête SQL et ne conserve aucun état côté serveur~: conformément au modèle \emph{sans état}
+décrit ci-dessus, l'historique de conversation est renvoyé par le front à chaque appel. Chaque citation produite
+(\texttt{clause}, \texttt{article} ou \texttt{field}) est vérifiée par le code contre le contexte effectivement
+fourni au modèle, une réparation étant tentée avant de répondre \texttt{answerable=false} plutôt que d'inventer une
+source ; sans contexte suffisamment pertinent (score sous \texttt{CHAT\_MIN\_RETRIEVAL\_SCORE}), aucun appel au LLM
+n'est même effectué --- cette vérification systématique étant la contrepartie directe de l'absence de garantie
+factuelle vue en section~\ref{sec:llm-limites}. Toute réponse acceptée porte la mention fixe \og Information,
+pas un avis juridique \fg{}, et les mêmes plafonds de sobriété que la détection s'appliquent.
+\end{sloppypar}
+
+\section{RAG}
+
+\subsection{Le problème~: une connaissance figée et invérifiable}
+
+\begin{sloppypar}
+Un LLM laissé à lui-même ne répond qu'à partir de sa connaissance \emph{paramétrique}~: ce que l'entraînement a
+figé dans ses poids (section~\ref{sec:llm-limites}). Cette connaissance a deux défauts pour un usage où la
+source compte autant que la réponse~: elle est figée à la date d'entraînement (un texte de loi modifié depuis
+n'est pas connu du modèle) et elle est invérifiable (rien ne distingue, dans la réponse, ce qui provient d'un
+texte réellement appris de ce que le modèle complète par plausibilité statistique --- l'hallucination).
+\end{sloppypar}
+
+\subsection{Le principe~: récupérer, puis générer sous contrainte}
+
+\begin{sloppypar}
+La \textbf{génération augmentée par récupération} (RAG, \emph{Retrieval-Augmented Generation}~\cite{lewis2020rag})
+répond à ce problème en deux étapes. D'abord une \emph{récupération}~: la question est elle-même transformée en
+vecteur (par le même type de modèle d'embeddings que celui qui a indexé le corpus), puis comparée par similarité
+à tous les passages indexés pour n'en retenir que les plus proches sémantiquement. Ensuite une
+\emph{génération contrainte}~: ces seuls passages récupérés sont transmis au LLM comme contexte, avec pour
+instruction de n'y puiser que ce qu'ils contiennent réellement. La connaissance paramétrique du modèle n'est plus
+la source de la réponse, seulement l'outil qui la formule~; chaque affirmation redevient traçable jusqu'à un
+passage du corpus.
+\end{sloppypar}
+
+\subsection{Limites~: la qualité de la récupération reste déterminante}
+
+\begin{sloppypar}
+Le RAG déplace le risque d'hallucination plus qu'il ne l'élimine~: une réponse ne peut être fiable que si la
+récupération a effectivement trouvé le bon passage. Un corpus incomplet, une question mal formulée ou un seuil de
+similarité trop permissif peuvent conduire le modèle à générer malgré tout à partir de passages non pertinents, ou
+au contraire à ne rien trouver alors qu'une réponse existait dans le corpus. La seule garantie forte que le RAG
+seul puisse offrir est donc~: toute affirmation s'appuie sur \emph{un} passage transmis --- pas qu'elle soit la
+bonne réponse à la question posée.
+\end{sloppypar}
+
+\subsection{Rôle dans ETICS}
+
+\begin{sloppypar}
+ETICS applique ce principe au Code du travail~: les 1~006 articles des Livres~I et~II indexés (M7/M14) sont
+vectorisés par un modèle d'embeddings multilingue (\url{intfloat/multilingual-e5-base}) et stockés dans un magasin
+vectoriel Chroma ; au moment de détecter une clause (méthodes \texttt{llm\_rag} et \texttt{llm\_rag\_fewshot}) ou
+de répondre à une question de portée \emph{droit}, seuls les articles les plus proches sémantiquement (limite
+\texttt{DETECTION\_RAG\_LIMIT} pour la détection) sont transmis au modèle. Pour couvrir la limite de récupération
+décrite ci-dessus, le projet ajoute une seconde garantie, propre à son implémentation~: le modèle doit citer les
+articles qu'il utilise réellement, et une citation ne correspondant à aucun article effectivement fourni est
+rejetée par le code plutôt qu'acceptée telle quelle. C'est la combinaison de ces deux garanties qui permet à la
+méthode retenue en production d'appuyer chaque verdict de toxicité juridique sur des articles réellement cités
+plutôt que sur une connaissance implicite et invérifiable du modèle.
+\end{sloppypar}
+
+\section{Éléments d'état de l'art}
+
+\begin{sloppypar}
+Trois champs de travaux antérieurs éclairent les choix du projet, sans qu'aucun ne traite directement de la
+détection de toxicité dans les contrats de travail, un champ encore peu documenté dans la littérature.
+\end{sloppypar}
+
+\subsection{Qualité des données}
+
+\begin{sloppypar}
+Le cadre de Wang et Strong~\cite{wangstrong1996}, formalisé ensuite par la norme
+ISO/IEC~25012~\cite{iso25012}, définit la qualité d'une donnée selon plusieurs dimensions indépendantes
+(complétude, exactitude, cohérence, etc.) plutôt que par un unique score agrégé. C'est ce cadre que le projet
+reprend tel quel pour ses contrôles qualité (section~\ref{sec:qualite-donnees}), plutôt que d'inventer sa propre
+grille.
+\end{sloppypar}
+
+\subsection{Extraction d'information guidée par LLM}
+
+L'usage d'un grand modèle de langage pour extraire des champs
+structurés d'un document non structuré, avec une sortie contrainte par un schéma (\emph{structured output} ou
+\emph{function calling}), est désormais une pratique courante pour le traitement de documents juridiques ou
+administratifs. Le risque principal documenté dans la littérature (l'hallucination, c'est-à-dire une valeur
+plausible mais non présente dans le document source) est ici traité non par un meilleur prompt mais par une
+contrainte architecturale~: toute valeur extraite doit être accompagnée d'une citation exacte, vérifiée par le
+code (section~\ref{sec:modele-bd}), faute de quoi elle est rejetée.
+
+\subsection{Génération augmentée par récupération (RAG)}
+
+Introduite par Lewis et al.~\cite{lewis2020rag}, cette
+approche indexe un corpus de référence et ne laisse le modèle générer qu'à partir des passages effectivement
+récupérés. Le projet l'applique au Code du travail~: contrairement à une approche \emph{few-shot} seule, qui ne
+peut justifier un verdict juridique que par la connaissance implicite du modèle, une approche RAG ancre chaque
+verdict sur des articles réellement cités. C'est ce choix qui motive, au chapitre~\ref{chap:experimentation}, la
+méthode finalement retenue en production malgré un score brut inférieur à une alternative sans RAG.
+
+\subsection{Bilan et positionnement}
+\label{sec:etat-art-positionnement}
+
+\begin{sloppypar}
+Aucun des trois champs ci-dessus ne traite directement de la détection de toxicité contractuelle~: le projet se
+positionne donc à leur intersection, en empruntant à chacun un principe plutôt qu'une solution clé en main. Du
+cadre qualité de Wang et Strong, il reprend la mesure par dimensions indépendantes (section~\ref{sec:qualite-donnees})
+sans inventer de grille propre. De l'extraction guidée par LLM, il reprend la contrainte de citation exacte comme
+garde-fou contre l'hallucination (section~\ref{sec:modele-bd}), plutôt que de compter sur un meilleur prompt seul.
+De la génération augmentée par récupération, il reprend l'ancrage sur un corpus juridique réel comme fondement de
+l'explicabilité du verdict (chapitre~\ref{chap:experimentation}), un choix qui prime, chez ETICS, sur le score
+brut.
+\end{sloppypar}
+
+\begin{sloppypar}
+Le cadrage initial du projet envisageait également un modèle français \emph{fine-tuné} (CamemBERT) et un modèle
+ouvert plus petit (\emph{gemma}) comme pistes possibles~\cite{eticspresentation2026}~; le système finalement
+implémenté retient à la place des embeddings multilingues pré-entraînés (\url{intfloat/multilingual-e5-base})
+combinés à une régression logistique pour le niveau~2, et des modèles ouverts servis par l'API Groq
+(\texttt{gpt-oss-120b}, \texttt{gpt-oss-20b}) pour le niveau~3, un choix qui évite l'entraînement d'un modèle
+dédié, coûteux en données annotées alors qu'aucune étiquette de clause n'existe dans ce projet
+(section~\ref{sec:protocole-evaluation}).
+\end{sloppypar}

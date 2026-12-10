@@ -1,9 +1,21 @@
 \begin{thebibliography}{9}
 
 \bibitem{boufares2026sujet}
-F.~Boufarès, \emph{ETICS --- Des données non structurées vers les données structurées : les LLM au service de
+F.~Boufarès, \emph{ETICS, des données non structurées vers les données structurées : les LLM au service de
 la toxicité dans les contrats ou les documents}, sujet de projet annuel, Master~2 Informatique EID2, Université
 Sorbonne Paris Nord, 2026--2027.
+
+\bibitem{eticspresentation2026}
+Équipe ETICS, \emph{ETICS, des données non structurées aux données structurées : détection de la toxicité dans
+les contrats de travail}, présentation initiale du projet, Master~2 Informatique EID2, Université Sorbonne Paris
+Nord, 2026--2027.
+
+\bibitem{vaswani2017attention}
+A.~Vaswani, N.~Shazeer, N.~Parmar, et al., \emph{Attention Is All You Need}, NeurIPS, 2017, architecture
+transformeur sur laquelle reposent les LLM utilisés par le projet (section~\ref{sec:llm-architecture}).
+
+\bibitem{yao2022react}
+S.~Yao, J.~Zhao, D.~Yu, et al., \emph{ReAct: Synergizing Reasoning and Acting in Language Models}, 2022.
 
 \bibitem{wangstrong1996}
 R.~Y.~Wang, D.~M.~Strong, \emph{Beyond Accuracy: What Data Quality Means to Data Consumers}, Journal of
@@ -17,18 +29,22 @@ ISO/IEC~25012:2008, \emph{Software engineering --- Software product Quality Requ
 Code du travail, Livres~I et~II, version en vigueur à la date de collecte (cf. \texttt{sql/seed\_reference\_values.sql}
 pour les valeurs de référence sourcées).
 
+\bibitem{toxicitemd}
+Équipe ETICS, \emph{Clauses \og toxiques \fg{} d'un contrat de travail, lecture juridique et morale, droit du
+travail français}, note méthodologique interne du projet, \texttt{docs/toxicité.md}, 2026--2027.
+
 \bibitem{wangchen2024e5}
-L.~Wang, N.~Yang, X.~Huang, et al., \emph{Multilingual E5 Text Embeddings: A Technical Report}, 2024 ---
+L.~Wang, N.~Yang, X.~Huang, et al., \emph{Multilingual E5 Text Embeddings: A Technical Report}, 2024 :
 modèle \url{intfloat/multilingual-e5-base} utilisé pour la méthode \texttt{embeddings\_ml} et l'indexation du
 référentiel juridique (\texttt{sentence-transformers}).
 
 \bibitem{gptoss2025}
-OpenAI, \emph{gpt-oss-120b}, modèle ouvert servi par l'API Groq (\url{https://groq.com}) --- modèle utilisé par
+OpenAI, \emph{gpt-oss-120b}, modèle ouvert servi par l'API Groq (\url{https://groq.com}), modèle utilisé par
 toutes les méthodes \texttt{llm\_*} (chapitre~\ref{chap:methodologie}).
 
 \bibitem{lewis2020rag}
 P.~Lewis, E.~Perez, A.~Piktus, et al., \emph{Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks},
-NeurIPS, 2020 --- principe appliqué par les méthodes \texttt{llm\_rag} et \texttt{llm\_rag\_fewshot} via
+NeurIPS, 2020, principe appliqué par les méthodes \texttt{llm\_rag} et \texttt{llm\_rag\_fewshot} via
 l'indexation vectorielle Chroma du référentiel juridique.
 
 \end{thebibliography}

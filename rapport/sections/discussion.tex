@@ -33,3 +33,18 @@ d'être transmise à un service externe.
 La liste complète, sourcée fichier par fichier, est tenue dans \url{docs/ameliorations_futures.md}. Les deux
 priorités les plus directes : élargir le corpus réel pour resserrer les intervalles de confiance, et calibrer les
 seuils aujourd'hui laissés à leur valeur par défaut plutôt que devinés.
+
+\section{Apport par rapport à l'état de l'art}
+
+\begin{sloppypar}
+Comme indiqué au positionnement du chapitre~\ref{chap:generalites}
+(section~\ref{sec:etat-art-positionnement}), aucun des trois champs mobilisés (qualité des données, extraction
+guidée par LLM, génération augmentée par récupération) ne traite en lui-même de la détection de toxicité
+contractuelle. L'apport du projet tient donc moins à une technique nouvelle qu'à leur combinaison bout en bout sur
+un problème jusque-là peu documenté~: six méthodes de détection comparées sur un protocole \texttt{dev}/\texttt{test}
+strict (chapitre~\ref{chap:experimentation}), une extraction dont chaque champ est vérifié par une citation plutôt
+que fait confiance au modèle, et un choix de méthode de production guidé par l'explicabilité des verdicts plutôt
+que par le seul score brut. Cette priorité donnée à la traçabilité sur la performance maximale distingue le
+système des usages plus courants d'un LLM en extraction ou en classification, où le score agrégé prime
+généralement sur la vérifiabilité de chaque décision individuelle.
+\end{sloppypar}

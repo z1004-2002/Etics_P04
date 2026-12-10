@@ -1,0 +1,37 @@
+\chapter*{Résumé}
+\addcontentsline{toc}{chapter}{Résumé}
+\markboth{Résumé}{Résumé}
+
+\begin{sloppypar}
+Les contrats de la vie en société (et en premier lieu le contrat de travail) sont rédigés par la partie la
+plus forte et peuvent rester parfaitement légaux tout en étant déséquilibrés, flous ou pesants pour le salarié, sans
+que celui-ci puisse en évaluer seul le niveau de dangerosité~: longueur du contrat, termes techniques et bien
+d'autres facteurs lui en rendent la lecture difficile. Un outil qui l'assisterait serait précieux~; le construire
+suppose de transformer ces contrats, le plus souvent non structurés (PDF, DOCX, ...), en données fiables et traçables permettant de
+détecter et de justifier les clauses légales mais disproportionnées, ce qui se heurte à l'hétérogénéité des
+formats réels, au caractère contextuel de la
+toxicité (qui exclut tout seuil numérique unique) et à la nécessité de justifier chaque verdict par une
+source vérifiable plutôt que par un score opaque. ETICS (\emph{Des données non structurées vers les données
+structurées}, projet annuel du Master~2 Informatique EID2, Université Sorbonne Paris Nord) répond à ces difficultés
+par quatre objectifs~: extraire et structurer les contrats avec leurs citations sources, garantir la qualité de ces
+données, détecter et scorer la toxicité de chaque clause avec une justification vérifiable, puis évaluer et
+comparer plusieurs méthodes de détection sur des critères communs.
+Le système repose sur une \emph{Clean Architecture} (domaine, cas d'usage, adaptateurs, interfaces) dont le
+pipeline d'ingestion anonymise le salarié puis confie à un LLM (via l'API Groq) la seule tâche de regrouper et
+typer les clauses à partir de paragraphes numérotés, le texte, les calculs et les décisions de statut restant
+toujours la responsabilité du code. Six méthodes de détection sont comparées~: des règles explicites, un classifieur par
+embeddings, et quatre variantes fondées sur un LLM (zéro-exemple, few-shot, RAG sur un référentiel de 1~006
+articles du Code du travail, et leur combinaison).
+Le protocole d'évaluation sépare strictement comparaison et confirmation~: les neuf combinaisons méthode/modèle
+sont comparées sur un jeu \texttt{dev} de 20 documents, puis une seule méthode est exécutée une seule fois sur un
+jeu \texttt{test} disjoint de 20 documents. La méthode retenue en production,
+\texttt{llm\_rag\_fewshot/gpt-oss-120b}, obtient sur \texttt{test} une précision de 1,00 pour un rappel de 0,40
+(F1~=~0,57, ROC-AUC~=~0,91), un choix guidé non par la performance brute mais par l'\textbf{explicabilité}~:
+chaque verdict s'appuie sur des articles du Code du travail effectivement cités et vérifiés par le code. Les
+limites principales (jeux d'évaluation restreints à 20 documents par split, seuils encore non calibrés, vérité
+terrain au seul niveau du document) sont documentées avec leurs pistes de correction.
+\end{sloppypar}
+
+\vspace{1em}
+\noindent\textbf{Mots-clés :} contrats de travail, toxicité contractuelle, grands modèles de langage,
+\emph{retrieval-augmented generation}, qualité des données, Clean Architecture, explicabilité.
