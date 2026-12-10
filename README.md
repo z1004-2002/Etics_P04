@@ -29,8 +29,9 @@ Pour un parcours complet : `cp .env.example .env` (renseigner `DATABASE_URL`, `G
 ## Documentation
 
 - [docs/api.md](docs/api.md) : guide de l'API pour le front ; [docs/openapi.json](docs/openapi.json) : contrat.
-- [docs/adr/](docs/adr/) : décisions d'architecture (Clean Architecture, ingestion LLM avec garde-fous, table de toxicité unique).
-- [docs/architecture/](docs/architecture/) : diagrammes fournis par l'équipe.
+- [docs/adr/](docs/adr/) : décisions d'architecture (Clean Architecture, ingestion LLM avec garde-fous, table de toxicité unique, choix de la méthode de détection retenue en production).
+- [docs/architecture/](docs/architecture/) : schémas finaux (couches, flux d'ingestion, modèle de données BD et entrepôt).
+- [docs/ameliorations_futures.md](docs/ameliorations_futures.md) : limites connues et réglages non calibrés.
 
 ## Organisation du dépôt
 
@@ -107,10 +108,11 @@ Les contrats sont lus dans `DATASET_DIR` (défaut `dataset`), le nom du dossier 
 | M12 | calibrage de l'extraction : rapport qualité agrégé, feuille de vérification manuelle, exactitude par champ | fait (prompt v2 après première mesure) |
 | M13 | étiquettes, quasi-doublons, découpage groupé, contrôle de raccourcis, relecture facultative | fait |
 | M14 | référentiel juridique complet, valeurs de référence sourcées, `etics recompute-ratios` | fait |
+| M15 | évaluation réelle : IC95 % bootstrap, export CSV/graphiques, journal des jetons ; `dev` (9 combinaisons méthode/modèle) et `test` (confirmation unique) exécutés | fait |
 | M16 | API étendue (filtres, tri, désaccords, stats, export CSV) d'après l'export du front (`frontend/design/`) | fait |
 | M19 | Chatbot ancré (`AskQuestion`, `POST /api/v1/chat`, `etics chat ask`), citations vérifiées par le code | fait |
 | M18 | Front branché sur l'API (`frontend/app/`), `make ui` sur http://localhost:8080, test de fumée et test de contrat | fait |
-| M17 | `make demo` sur corpus synthétique, base dédiée | en cours (reste : README final, ADR, schémas, tableau de résultats sur données réelles) |
+| M17 | `make demo` ; tableau de résultats sur données réelles ; ADR du choix de méthode ; schémas finaux ; liste d'améliorations | en cours (reste : rejouer la démonstration à partir d'un dossier vide pour vérifier la reproductibilité par un tiers) |
 
 ## Extraction et anonymisation (M4)
 
@@ -174,6 +176,22 @@ etics evaluate --split test --confirm-test   # une seule fois, après avoir fig�
 - **Garde-fous** : refus si un document ou un groupe est dans deux splits, ou si un split n'a pas les deux classes ; `test` exige `--confirm-test`.
 - Les taux de clauses signalées par type de clause sont **descriptifs** : aucune justesse au niveau clause n'est calculée.
 - Dans l'entrepôt, `is_toxique_pred` signifie « au moins une clause non saine » (sans seuil) ; les métriques avec seuil viennent de `etics evaluate`.
+
+## Résultats sur données réelles (M15)
+
+Neuf combinaisons méthode/modèle comparées sur `dev` (`data/evaluation/dev/methodes.csv`) ; une seule méthode
+confirmée sur `test` (`data/evaluation/test/methodes.csv`), 20/20 documents, 274 appels LLM :
+
+| Méthode (confirmée sur `test`) | Précision | Rappel | F1 | Exactitude | ROC-AUC |
+|---|---|---|---|---|---|
+| `llm_rag_fewshot/openai/gpt-oss-120b` (seuil 85) | 1,00 [1,00 ; 1,00] | 0,40 [0,10 ; 0,70] | 0,57 [0,22 ; 0,82] | 0,70 | 0,91 [0,75 ; 1,00] |
+| Témoin trivial (M13) | — | — | — | 0,59 | — |
+
+Sur `dev`, `llm_fewshot/gpt-oss-120b` obtient un meilleur F1 (0,82 contre 0,75) à couverture complète (20/20) ;
+la méthode `llm_rag_fewshot` a quand même été retenue pour la production, au nom de l'**explicabilité** : chaque
+verdict de toxicité juridique qu'elle produit cite des articles du Code du travail effectivement vérifiés par le
+code, ce que ne permet pas `llm_fewshot` seul. Décision et chiffres complets : [docs/adr/0004-choix-methode-production.md](docs/adr/0004-choix-methode-production.md).
+Intervalles de confiance à 95 % par bootstrap ; échantillons de 20 documents par split, donc intervalles larges.
 
 ## API HTTP (M10, étendue en M16 et M19)
 
@@ -277,4 +295,8 @@ L'ancien aperçu de l'export brut (`etics.interfaces.api.visual_app`, sans API r
 
 Limite connue : en mode `stub`, les méthodes LLM (`llm_zero`, `llm_rag_fewshot`) n'écrivent aucune évaluation exploitable (réponse hors schéma attendu) ; seules `regles` et `embeddings_ml` donnent un signal réel dans ce mode — attendu, cohérent avec la mise en garde déjà documentée sur `LLM_BACKEND=stub`.
 
-Reste à faire pour clôturer M17 : README final, ADR à jour, schémas finaux, tableau de résultats et limites (sur les données réelles, une fois M15 terminé), liste des points d'amélioration futurs.
+Fait pour M17 : tableau de résultats et limites sur données réelles (section « Résultats sur données réelles »
+ci-dessus), ADR à jour ([docs/adr/](docs/adr/), 4 décisions), schémas finaux ([docs/architecture/](docs/architecture/)),
+liste des points d'amélioration futurs ([docs/ameliorations_futures.md](docs/ameliorations_futures.md)), ce README.
+Reste à faire pour clôturer M17 : rejouer `make install && make check && make demo` à partir d'un dossier vide,
+pour vérifier qu'un tiers peut refaire la démonstration sans aide (critère d'acceptation du cahier des charges).

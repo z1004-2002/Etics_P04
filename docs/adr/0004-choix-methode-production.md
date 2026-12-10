@@ -1,0 +1,9 @@
+# ADR 0004 — Choix de la méthode de détection retenue en production
+
+**Statut** : acceptée.
+
+**Contexte** : neuf combinaisons méthode/modèle ont été comparées sur le jeu `dev` (`etics evaluate --split dev`, voir `data/evaluation/dev/methodes.csv`). À couverture complète (20/20 documents), `llm_fewshot/gpt-oss-120b` obtient le meilleur F1 (0,82), devant `llm_rag_fewshot/gpt-oss-120b` (0,75, également 20/20). `llm_rag/gpt-oss-120b` atteint un F1 de 1,00 mais sur une couverture partielle (13/20), ce qui le rend non comparable en l'état.
+
+**Décision** : la méthode retenue pour la confirmation sur `test` et pour la production est `llm_rag_fewshot/openai/gpt-oss-120b` (prompt `detection_v1`, seuil 85), malgré un F1 inférieur de 0,07 à `llm_fewshot/gpt-oss-120b` sur `dev`. Le critère décisif est l'**explicabilité** : `llm_rag_fewshot` appuie chaque verdict de toxicité juridique sur des articles du Code du travail effectivement cités et vérifiés par le code (ADR 0002), ce que ne fait pas `llm_fewshot` seul, qui ne peut justifier un verdict juridique que par la connaissance implicite du modèle — invérifiable et non citable en cas de contestation.
+
+**Conséquences** : un gain de F1 de quelques points est jugé moins important qu'un verdict juridique contrôlable a posteriori, dans un système dont les décisions peuvent être contestées par un salarié ou un employeur. La confirmation sur `test` (`etics evaluate --split test --confirm-test`) donne pour cette méthode : précision 1,00, rappel 0,40, F1 0,57, ROC-AUC 0,91 (20/20 documents, 274 appels LLM) — un F1 plus bas que sur `dev`, à interpréter prudemment vu la taille réduite des jeux (20 documents, intervalles de confiance larges). Si une future itération change ce choix, elle devra mettre à jour cette ADR plutôt que de le faire silencieusement.
