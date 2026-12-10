@@ -209,7 +209,7 @@ Intervalles de confiance à 95 % par bootstrap ; échantillons de 20 documents p
 | `GET /api/v1/disagreements/export.csv` | export CSV des désaccords (M16) |
 | `GET /api/v1/metrics?split=` | métriques au niveau document avec IC95 %, coût par méthode et listes à relire (`confirm_test=true` pour `test`) |
 | `POST /api/v1/chat` | chatbot ancré (document ou droit du travail), sans état serveur, citations vérifiées (M19) |
-| `POST /api/v1/documents?filename=&mode=reel\|simulation&analyze=true` | import (corps brut du fichier) puis ingestion |
+| `POST /api/v1/documents?filename=&mode=reel\|simulation&analyze=true` | import (corps brut du fichier) puis ingestion et, si accepté, détection immédiate (méthode de production, ADR 0004) |
 | `GET /api/v1/health` | base et limites LLM configurées |
 
 Erreurs : `{"error": {"code": "...", "message": "..."}}`. Les résultats portent `source`, `modele`, `prompt_version`. CORS : `CORS_ORIGINS` (vide = désactivé). Guide détaillé : [docs/api.md](docs/api.md).
@@ -279,7 +279,7 @@ L'équipe dépose l'export Claude Design dans `frontend/design/` (copie brute, j
 - `Metriques.dc.html` : métriques au niveau document avec IC95 %.
 - `Assistant.dc.html` : panneau de chat branché sur `POST /api/v1/chat`, citations cliquables vers la clause ou l'article, historique tronqué côté front (jamais stocké côté serveur).
 - `BaseDonnees.dc.html` : référence statique du schéma (Annexe A.1 du cahier) ; aucun appel API.
-- `Import.dc.html` : dépôt d'un contrat, analyse via `POST /api/v1/documents`.
+- `Import.dc.html` : dépôt d'un contrat, analyse via `POST /api/v1/documents` ; un document accepté est aussitôt détecté par la méthode de production (`llm_rag_fewshot/gpt-oss-120b`, ADR 0004), et la page affiche le verdict, le score et la justification de chaque clause signalée.
 
 Tests : fumée (`GET /` et `GET /api/v1/health`, `tests/unit/interfaces/test_ui_app.py`) et contrat (`tests/unit/interfaces/test_api_contract.py` : tous les chemins utilisés par `api.js` existent dans `docs/openapi.json`).
 

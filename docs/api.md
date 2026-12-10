@@ -67,6 +67,6 @@ Réponse : `{answerable, answer, citations: [{kind: "clause"|"article"|"field", 
 
 ### `POST /documents?filename=&mode=reel|simulation&analyze=true`
 Corps = octets du fichier (PDF, DOCX, TXT), taille max `UPLOAD_MAX_MB`.
-Réponse : `{status, filename, sha256, analysis?}`. `simulation` contrôle le fichier sans rien écrire. En `reel`, le fichier est rangé dans `dataset/new` puis analysé (une analyse à la fois ; compter plusieurs secondes à minutes) ; `analysis = {status, document_id, message, warning}`, `status` ∈ `accepte|doublon|rejete|non_traite`.
+Réponse : `{status, filename, sha256, analysis?}`. `simulation` contrôle le fichier sans rien écrire. En `reel`, le fichier est rangé dans `dataset/new` puis analysé (une analyse à la fois ; compter plusieurs secondes à minutes) ; `analysis = {status, document_id, message, warning, verdict_is_toxic, verdict_level, nb_clauses, findings[]}`, `status` ∈ `accepte|doublon|rejete|non_traite`. Un document `accepte` est aussitôt détecté par la méthode de production (`llm_rag_fewshot/gpt-oss-120b`, ADR 0004) : `verdict_is_toxic`/`verdict_level` portent le verdict document, `findings[] = [{position, toxicity_type, level, justification}]` les clauses non saines. Un document `doublon` n'est pas redétecté (ces champs restent `null`/vides) ; la méthode ne traite ici que ce document précis, indépendamment des splits `train`/`dev`/`test`.
 Exemple : `curl -X POST --data-binary @contrat.pdf "http://localhost:8001/api/v1/documents?filename=contrat.pdf&mode=simulation"`.
 

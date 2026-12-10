@@ -14,13 +14,53 @@
             ],
             "title": "Document Id"
           },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
           "message": {
             "title": "Message",
             "type": "string"
           },
+          "nb_clauses": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nb Clauses"
+          },
           "status": {
             "title": "Status",
             "type": "string"
+          },
+          "verdict_is_toxic": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Is Toxic"
+          },
+          "verdict_level": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verdict Level"
           },
           "warning": {
             "title": "Warning",
@@ -807,6 +847,33 @@
           "error"
         ],
         "title": "ErrorOut",
+        "type": "object"
+      },
+      "FindingOut": {
+        "properties": {
+          "justification": {
+            "title": "Justification",
+            "type": "string"
+          },
+          "level": {
+            "title": "Level",
+            "type": "integer"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "toxicity_type": {
+            "$ref": "#/components/schemas/ToxicityType"
+          }
+        },
+        "required": [
+          "position",
+          "toxicity_type",
+          "level",
+          "justification"
+        ],
+        "title": "FindingOut",
         "type": "object"
       },
       "GroupMetricsOut": {
