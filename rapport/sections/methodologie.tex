@@ -1,67 +1,312 @@
 \chapter{Méthodologie}
 \label{chap:methodologie}
 
-\section{Architecture logicielle}
+Ce chapitre présente d'abord la démarche suivie pour résoudre le problème de détection de la toxicité (les
+méthodes de détection comparées, les données utilisées, le protocole d'évaluation et les contrôles de qualité),
+puis l'architecture logicielle conçue pour mettre en œuvre cette démarche~: l'organisation en couches, le flux de
+traitement d'un contrat et les modèles de données. Les quatre schémas qui illustrent cette architecture sont les
+schémas finaux du projet (livrable M17, \texttt{docs/architecture/}), produits à partir du code et de la base
+réellement exécutés, et non de maquettes.
 
-Le code suit une architecture en couches (\emph{Clean Architecture}) : le domaine (\texttt{domain}) ne dépend
-d'aucune bibliothèque externe ; la couche applicative (\texttt{application}) définit les cas d'usage et les ports
-sous forme de \texttt{Protocol} ; l'infrastructure (\texttt{infrastructure}) fournit les adaptateurs concrets
-(PostgreSQL, extraction de fichiers, Groq, Chroma, scikit-learn) ; les interfaces (CLI Typer, API FastAPI)
-n'accèdent à l'infrastructure que via un conteneur d'injection (\texttt{container.py}). Cette règle est vérifiée
-automatiquement par \texttt{import-linter} à chaque exécution de \texttt{make check}. Le front (pages statiques
-HTML/JS, sans étape de build) est hors de ce cœur applicatif et ne communique qu'avec l'API.
+\section{Détection de la toxicité~: méthodes et protocole}
 
-\section{Pipeline de traitement}
+\subsection{Méthodes de détection comparées}
+\label{sec:methodes-detection}
 
-\`A partir d'un contrat au format PDF, DOCX ou TXT, le pipeline enchaîne : extraction du texte (par lots de pages
-pour borner la mémoire, y compris sur des PDF de plusieurs milliers de pages), anonymisation du salarié avant tout
-envoi à un service externe, segmentation en clauses, extraction structurée par LLM (jamais de calcul ni de
-décision de statut par le modèle --- ces responsabilités restent dans le code), contrôle de qualité, puis
-chargement transactionnel dans une base PostgreSQL. Chaque document reçoit une étiquette de vérité terrain
-(\texttt{toxique} / \texttt{non\_toxique}) déduite du dossier source, jamais devinée.
+Six méthodes sont comparées sur les mêmes clauses, avec les mêmes métriques, les quatre méthodes fondées sur un
+LLM étant chacune déclinées sur deux modèles Groq (\texttt{gpt-oss-120b} et \texttt{gpt-oss-20b}).
 
-\section{Données}
+\textbf{règles.} Un classifieur de référence très simple, fondé sur des motifs explicites (longueur du document,
+origine, type de contrat), sans aucune lecture du contenu des clauses. Il sert de \emph{témoin trivial}~: toute
+méthode plus sophistiquée doit au moins faire mieux que ce témoin pour être retenue, et il sert également à
+détecter une éventuelle fuite de style entre les dossiers du jeu de données (si, par exemple, les contrats
+\og générés \fg{} se trouvaient tous dans un seul des deux dossiers, un tel classifieur trivial obtiendrait un
+score anormalement élevé).
+
+\textbf{embeddings\_ml.} Chaque clause est représentée par un vecteur dense (modèle d'embeddings multilingue
+\texttt{intfloat/multilingual-e5-base}), ces vecteurs sont agrégés par clause puis par document (moyenne et
+maximum), et une régression logistique (entraînée uniquement sur le jeu \texttt{train}, jamais sur \texttt{dev}
+ou \texttt{test}) produit un score de document. Cette méthode ne nécessite aucun appel à un LLM lors de
+l'inférence et constitue donc l'option la plus sobre après le témoin trivial.
+
+\textbf{llm\_zero.} Le modèle de langage reçoit uniquement le texte de la clause et le référentiel de types de
+toxicité (section~\ref{sec:toxicite-clause}), sans exemple ni document de référence~: il s'appuie sur sa seule
+connaissance implicite acquise lors de son entraînement.
+
+\textbf{llm\_fewshot.} Le modèle reçoit en plus quelques exemples annotés, tirés exclusivement d'une bibliothèque
+d'exemples synthétiques rédigée par l'équipe (\texttt{prompts/fewshot\_examples.yaml}), jamais d'un document des
+jeux \texttt{dev} ou \texttt{test}, une fuite qui biaiserait l'évaluation en donnant au modèle, indirectement,
+une information sur les documents qu'il doit ensuite classer.
+
+\textbf{llm\_rag.} Le modèle reçoit, en plus de la clause, les trois articles du Code du travail les plus proches
+sémantiquement (recherche vectorielle dans le référentiel juridique indexé, limite
+\texttt{DETECTION\_RAG\_LIMIT}~=~3, section~\ref{sec:modele-bd}), et doit citer ceux qu'il utilise réellement.
+Une citation qui ne correspond à aucun article effectivement fourni est rejetée par le code.
+
+\textbf{llm\_rag\_fewshot.} Combine les deux approches précédentes~: exemples few-shot et articles récupérés par
+RAG. C'est la méthode finalement retenue en production (chapitre~\ref{chap:experimentation}).
+
+\begin{sloppypar}
+Chaque score produit est un entier de 0 à 100 (section~\ref{sec:toxicite-clause}) porté par la clause, et non par
+le document~: le document hérite de ce score via la règle de verdict (ci-dessous). À la différence de
+l'extraction (un appel au LLM par document, cf. règle de sobriété du projet), la détection appelle le LLM
+\textbf{une fois par clause}~: le coût en appels, rapporté au chapitre~\ref{chap:experimentation}, croît donc avec
+le nombre de clauses traitées, pas avec le seul nombre de documents.
+\end{sloppypar}
+
+\subsection{Données}
 
 Les contrats sont répartis en jeux d'entraînement, de validation et de test, par document, stratifiés par
 étiquette et groupés par quasi-doublons (deux documents très similaires ne peuvent pas se retrouver dans des
-jeux différents). Aucun exemple \emph{few-shot} n'est jamais tiré des jeux \texttt{dev} ou \texttt{test}. Un
-référentiel juridique réel (1~006 articles des Livres~I et~II du Code du travail) est chargé et indexé pour la
-recherche augmentée.
+jeux différents, ce qui éviterait une fuite d'information par mémorisation plutôt que par généralisation). Aucun
+exemple \emph{few-shot} n'est jamais tiré des jeux \texttt{dev} ou \texttt{test}. Un référentiel juridique réel
+(1~006 articles des Livres~I et~II du Code du travail) est chargé et indexé pour la recherche augmentée.
 
-\section{Méthodes de détection comparées}
+\subsection{Protocole d'évaluation}
+\label{sec:protocole-evaluation}
 
-Plusieurs méthodes sont comparées sur les mêmes clauses, avec les mêmes métriques, deux d'entre elles étant
-déclinées sur deux modèles Groq (\texttt{gpt-oss-120b} et \texttt{gpt-oss-20b}) :
-
-\begin{itemize}[leftmargin=1.5em]
-  \item \textbf{règles} --- un classifieur de référence très simple (longueur, origine, type de contrat), utilisé
-    aussi pour détecter une éventuelle fuite de style entre les dossiers du jeu de données ;
-  \item \textbf{embeddings\_ml} --- apprentissage classique sur des représentations vectorielles des clauses ;
-  \item \textbf{llm\_zero} --- LLM sans exemple ;
-  \item \textbf{llm\_fewshot} --- LLM avec exemples tirés du jeu d'entraînement uniquement ;
-  \item \textbf{llm\_rag} --- LLM avec recherche augmentée dans le référentiel juridique ;
-  \item \textbf{llm\_rag\_fewshot} --- combinaison des deux approches précédentes.
-\end{itemize}
-
-\section{Protocole d'évaluation}
-
+\begin{sloppypar}
 La vérité terrain est toujours l'étiquette du \emph{document} (jamais une étiquette de clause) ; aucune métrique
-de justesse n'est donc calculée au niveau clause. Les scores (précision, rappel, F1) sont accompagnés d'un
-intervalle de confiance à 95~\% obtenu par ré-échantillonnage (\emph{bootstrap}), et chaque appel au LLM est
-journalisé (jetons consommés) afin de respecter des plafonds de sobriété (\texttt{LLM\_MAX\_CALLS\_PER\_RUN},
-\texttt{LLM\_TOKEN\_BUDGET}).
+de justesse n'est donc calculée au niveau clause. Le niveau d'un document est déduit de ses clauses par une règle
+unique et déterministe~: le \textbf{maximum} des niveaux de ses clauses, le document étant déclaré
+\texttt{toxique} si ce maximum atteint ou dépasse le seuil de décision retenu pour la méthode. Une seule clause
+très toxique suffit donc à faire basculer tout le document, quel que soit le nombre de clauses saines qui
+l'entourent~; ce choix privilégie le rappel au niveau document sur une éventuelle moyenne qui aurait dilué un
+signal isolé mais réel.
+\end{sloppypar}
 
-Pour ne jamais choisir une méthode en fonction du jeu de test --- ce qui biaiserait l'évaluation finale --- le
+\begin{sloppypar}
+Quatre métriques usuelles de classification binaire sont rapportées, calculées à partir de la matrice de
+confusion document par document (VP, FP, FN, VN)~: la \textbf{précision} (VP\,/\,(VP+FP), proportion de documents
+signalés \texttt{toxique} qui le sont réellement), le \textbf{rappel} (VP\,/\,(VP+FN), proportion de documents
+réellement \texttt{toxique} effectivement signalés), le \textbf{F1} (moyenne harmonique des deux précédentes) et
+deux métriques fondées sur le score plutôt que sur un seuil~: la \textbf{ROC-AUC} (probabilité qu'un document
+\texttt{toxique} tiré au hasard obtienne un score supérieur à un document \texttt{non\_toxique} tiré au hasard) et
+la \textbf{PR-AUC} (aire sous la courbe précision/rappel, par précision moyenne), plus sensible qu'une ROC-AUC à
+un déséquilibre entre classes. Ces deux dernières ne dépendent d'aucun seuil et restent donc calculables même pour
+une méthode sans seuil satisfaisant (section~\ref{sec:methodes-detection}).
+\end{sloppypar}
+
+\begin{sloppypar}
+Chaque score est accompagné d'un intervalle de confiance à 95~\% obtenu par ré-échantillonnage (\emph{bootstrap}
+sur les documents, avec remise, 1~000 tirages, graine fixe \texttt{SPLIT\_SEED}~=~42 pour la reproductibilité), et
+chaque appel au LLM est journalisé (nombre d'appels, jetons consommés) afin de respecter des plafonds de sobriété
+explicites (\texttt{LLM\_MAX\_CALLS\_PER\_RUN}~=~200 appels, \texttt{LLM\_TOKEN\_BUDGET}~=~150~000 jetons par
+exécution) et un cache qui évite de rejouer un appel déjà fait pour la même clause.
+\end{sloppypar}
+
+\begin{sloppypar}
+Pour ne jamais choisir une méthode en fonction du jeu de test (ce qui biaiserait l'évaluation finale), le
 protocole se déroule en deux temps strictement séparés : toutes les méthodes et tous les modèles sont comparés
 sur le jeu \texttt{dev} (\texttt{etics evaluate -{}-split dev}), avec un seuil de décision choisi, pour chacun,
-comme le rappel maximal sous une précision minimale fixée (\texttt{EVALUATION\_MIN\_PRECISION}) ; une seule
-méthode est ensuite retenue et exécutée, une seule fois, sur le jeu \texttt{test}
+comme le rappel maximal sous une précision minimale fixée
+(\texttt{EVALUATION\_MIN\_PRECISION}~=~0,70~; si aucun seuil n'atteint cette précision sur \texttt{dev}, la
+méthode n'a pas de verdict, seules ses métriques indépendantes d'un seuil restent rapportées) ; une seule méthode
+est ensuite retenue et exécutée, une seule fois, sur le jeu \texttt{test}
 (\texttt{etics evaluate -{}-split test -{}-confirm-test}), avec le seuil figé sur \texttt{dev}. Le jeu de test n'est
-donc jamais utilisé pour comparer ou ajuster les méthodes entre elles.
+donc jamais utilisé pour comparer ou ajuster les méthodes entre elles. Un garde-fou applicatif refuse toute
+exécution si un document, ou un quasi-doublon d'un document, se retrouve dans deux splits à la fois.
+\end{sloppypar}
 
-\section{Qualité des données}
+\subsection{Qualité des données}
+\label{sec:qualite-donnees}
 
-Six dimensions issues de la littérature (Wang et Strong, 1996~; ISO/IEC~25012) sont mesurées sur les données
-extraites : complétude, exactitude, validité, cohérence, unicité et traçabilité. Chaque contrôle de qualité
-(\texttt{controle\_qualite}) référence l'entité contrôlée --- document, clause ou contrat --- sans contrainte de
-clé étrangère stricte, puisqu'une même ligne peut porter sur l'un ou l'autre de ces trois types d'entités.
+Six dimensions issues de la littérature (Wang et Strong~\cite{wangstrong1996} ; ISO/IEC~25012~\cite{iso25012})
+sont mesurées sur les données extraites~:
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{complétude} : proportion des champs attendus effectivement renseignés (\texttt{completude\_pct}) ;
+  \item \textbf{exactitude} : conformité de la valeur extraite à la valeur réellement présente dans le document,
+    mesurée par échantillonnage manuel (M12) ;
+  \item \textbf{validité} : respect du format et du domaine de valeurs attendu (ex. une date au format
+    \texttt{AAAA-MM-JJ}, un type de contrat parmi les valeurs autorisées) ;
+  \item \textbf{cohérence} : absence de contradiction interne (ex. un CDD doit avoir une date de fin, une
+    période d'essai ne peut excéder la durée du contrat) ;
+  \item \textbf{unicité} : absence de doublon, garantie par l'empreinte \texttt{sha256} du document ;
+  \item \textbf{traçabilité} : chaque valeur extraite renvoie à la page et à la citation exacte dont elle est
+    tirée.
+\end{itemize}
+
+Chaque contrôle de qualité (\texttt{controle\_qualite}) référence l'entité contrôlée (document, clause ou
+contrat) sans contrainte de clé étrangère stricte, puisqu'une même ligne peut porter sur l'un ou l'autre de ces
+trois types d'entités (détail du schéma en section~\ref{sec:modele-bd}). Un contrôle en échec de sévérité
+\emph{bloquante} empêche le chargement du document~; un contrôle en \emph{avertissement} est journalisé mais
+n'empêche pas le chargement.
+
+\section{Architecture du système}
+
+\subsection{Vue d'ensemble en couches}
+
+Le code suit une architecture en couches (\emph{Clean Architecture}, figure~\ref{fig:couches}) dont la règle
+centrale est que \textbf{les imports ne pointent que vers l'intérieur}~: une couche ne connaît jamais le détail de
+la couche qui l'entoure.
+
+\begin{sloppypar}
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{\texttt{domain}} : le cœur métier~: entités, objets-valeurs immuables
+    (\texttt{@dataclass(frozen=True)}), services purs (normalisation de salaire, politique de verdict de document,
+    règles de contrat). Ne dépend \emph{d'aucune} bibliothèque externe~: ni \texttt{pydantic}, ni
+    \texttt{SQLAlchemy}, ni client Groq. C'est la couche la plus protégée et la plus testée unitairement.
+  \item \textbf{\texttt{application}} : les cas d'usage (\texttt{IngestDocument}, \texttt{DetectToxicity},
+    \texttt{EvaluateMethods}, \texttt{AskQuestion}, \dots) et les \textbf{ports}, interfaces abstraites définies en
+    \texttt{typing.Protocol} (\texttt{LLMClient}, \texttt{TextExtractor}, \texttt{VectorStore}, dépôts, \dots). Ne
+    dépend que de \texttt{domain} ; les DTO peuvent utiliser \texttt{pydantic} mais ne font aucune entrée-sortie.
+  \item \textbf{\texttt{infrastructure}} : les adaptateurs concrets qui \emph{implémentent} ces ports~:
+    persistance PostgreSQL, extraction de fichiers (\texttt{pdfplumber}, \texttt{python-docx}), client Groq,
+    magasin vectoriel Chroma, classifieur scikit-learn. C'est la seule couche qui parle réellement à un réseau,
+    une base ou un disque.
+  \item \textbf{\texttt{interfaces}} : la CLI (Typer) et l'API HTTP (FastAPI). Ces deux points d'entrée
+    n'accèdent jamais directement à \texttt{infrastructure}~: ils reçoivent leurs dépendances déjà construites.
+  \item \textbf{\texttt{container.py}} : l'unique \emph{composition root}~: le seul fichier du projet où un
+    adaptateur concret est instancié et injecté, par constructeur, dans un cas d'usage. Aucune autre partie du code
+    ne décide \og quelle base \fg{} ou \og quel modèle \fg{} utiliser.
+  \item \textbf{\texttt{frontend/}} : les pages statiques (HTML/CSS/JS, sans étape de build) qui composent
+    l'interface utilisateur. Elles sont volontairement \emph{hors} de ce cœur applicatif~: elles ne parlent qu'à
+    l'API HTTP, jamais directement à la base ou au modèle de langage.
+\end{itemize}
+
+Cette règle de dépendance n'est pas qu'une convention documentée~: elle est vérifiée automatiquement par
+\texttt{import-linter} à chaque exécution de \texttt{make check}, à partir de contrats déclarés dans
+\texttt{pyproject.toml}. Une violation (par exemple un import de \texttt{infrastructure} depuis \texttt{domain})
+fait échouer la vérification avant même d'atteindre les tests.
+\end{sloppypar}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{img/couches.png}
+  \caption{Architecture en couches du système~: dépendances (traits pleins) et câblage par le conteneur
+    d'injection (traits pointillés).}
+  \label{fig:couches}
+\end{figure}
+
+\subsection{Flux de traitement d'un contrat}
+
+La figure~\ref{fig:flux} retrace le trajet complet d'un contrat, de son dépôt dans le jeu de données jusqu'à son
+exploitation par les méthodes de détection et l'entrepôt de données.
+
+\begin{sidewaysfigure}
+  \centering
+  \includegraphics[width=\textwidth]{img/flux_ingestion.png}
+  \caption{Flux de traitement d'un contrat~: ingestion, contrôle qualité, chargement, puis détection, évaluation
+    et alimentation de l'entrepôt.}
+  \label{fig:flux}
+\end{sidewaysfigure}
+
+\begin{sloppypar}
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Collecte} : le contrat est déposé dans l'un des deux dossiers \texttt{toxique} ou
+    \texttt{non\_toxique} ; le nom du dossier parent fournit directement l'étiquette de vérité terrain
+    (\texttt{label\_dataset}), jamais devinée autrement.
+  \item \textbf{Extraction du texte} : selon le format (PDF via \texttt{pdfplumber}, DOCX, TXT), avec OCR
+    optionnel (Tesseract, français et anglais) si une page ne contient aucun texte extrait. Les PDF volumineux sont
+    relus par lots de 200 pages pour borner la mémoire utilisée (correctif appliqué après un dépassement mémoire
+    constaté sur un PDF de plusieurs milliers de pages, cf. état du projet).
+  \item \textbf{Anonymisation} : avant tout envoi à un service externe~: e-mails, téléphones français, IBAN,
+    numéros de sécurité sociale et noms précédés d'une civilité sont remplacés par des expressions régulières.
+  \item \textbf{Extraction par LLM} : le texte nettoyé est découpé en paragraphes numérotés~; le modèle regroupe
+    ces identifiants en clauses, les type, et remplit les champs du contrat \emph{avec, pour chaque valeur, la
+    citation exacte} du paragraphe dont elle est tirée. Le LLM ne calcule rien et n'écrit jamais lui-même le texte
+    stocké d'une clause~: celui-ci est reconstruit par le code à partir des paragraphes d'origine.
+  \item \textbf{Validation par le code} : schéma de sortie, citation effectivement retrouvée dans le paragraphe
+    désigné, plausibilité des valeurs. Une réparation est tentée, sinon le document est \textbf{rejeté avec un
+    motif explicite}, jamais silencieusement.
+  \item \textbf{Contrôle de qualité} : six dimensions issues de la littérature (complétude, exactitude, validité,
+    cohérence, unicité, traçabilité ; section~\ref{sec:qualite-donnees}) sont mesurées et journalisées.
+  \item \textbf{Chargement transactionnel} : dans la base PostgreSQL (section~\ref{sec:modele-bd}).
+  \item \textbf{Détection} : lit les clauses chargées et écrit les scores de toxicité (table
+    \texttt{toxicite}) selon la méthode choisie (section~\ref{sec:methodes-detection}).
+  \item \textbf{Évaluation} : compare les méthodes sur \texttt{dev}, puis confirme la méthode retenue sur
+    \texttt{test} (chapitre~\ref{chap:experimentation}).
+  \item \textbf{Entrepôt} : un schéma en étoile est rechargé depuis la base opérationnelle
+    (\texttt{etics load-warehouse}, section~\ref{sec:modele-dwh}), indépendamment de l'étape d'évaluation.
+\end{enumerate}
+\end{sloppypar}
+
+\subsection{Modèle de données opérationnel}
+\label{sec:modele-bd}
+
+La base PostgreSQL (figure~\ref{fig:bd}) compte six tables et une vue. Les noms de colonnes sont en français
+(traduits uniquement dans la couche \texttt{infrastructure/persistence}, jamais ailleurs), conformément à la
+convention du projet qui sépare le nommage technique (en anglais) du nommage des données métier.
+
+\begin{sloppypar}
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{document} : un contrat déposé~: nom de fichier, empreinte \texttt{sha256} (unique, garantit
+    l'idempotence de l'ingestion), étiquette de dossier, type de contrat, \texttt{split} (\texttt{train}/\texttt{dev}/\texttt{test}),
+    identifiant de groupe de quasi-doublons.
+  \item \texttt{clause} : une clause segmentée, rattachée à un document, avec sa position, son texte reconstruit,
+    son type (parmi treize valeurs possibles, section~\ref{sec:typologie-clauses}) et sa page d'origine.
+  \item \texttt{contrat} : les champs structurés extraits (employeur, poste, durées, salaire normalisé, ratio au
+    SMIC, statut de chiffrage), un par document.
+  \item \texttt{toxicite} : un score de toxicité par clause \emph{et par méthode} (\texttt{source} : règles,
+    embeddings, une des quatre variantes LLM, ou une correction humaine), plusieurs méthodes peuvent donc
+    coexister sur la même clause, ce qui permet justement de les comparer.
+  \item \texttt{reference\_juridique} : les articles du Code du travail indexés (M7/M14) et les valeurs de
+    référence sourcées (SMIC, durées légales), chacune avec sa période de validité.
+  \item \texttt{controle\_qualite} : un contrôle qualité, référençant \emph{sans contrainte de clé étrangère
+    stricte} l'entité contrôlée (document, clause ou contrat), puisqu'une même ligne peut porter sur l'un ou
+    l'autre de ces trois types~: c'est pourquoi le diagramme la relie aux trois tables par un lien pointillé
+    \og polymorphe \fg{}, plutôt que par une clé étrangère classique.
+\end{itemize}
+\end{sloppypar}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{img/modele_donnees_bd.png}
+  \caption{Modèle relationnel de la base PostgreSQL (capture du diagramme interactif de
+    \texttt{frontend/app/BaseDonnees.dc.html}).}
+  \label{fig:bd}
+\end{figure}
+
+\subsection{Entrepôt de données}
+\label{sec:modele-dwh}
+
+L'entrepôt (figure~\ref{fig:dwh}) suit un schéma en étoile classique, rechargé depuis la base opérationnelle et
+indépendant du cycle d'évaluation~: trois tables de faits (toxicité par clause, verdict par document, contrat) et
+six dimensions (document, employeur, clause, méthode, toxicité, date) permettent de calculer par requête les
+métriques agrégées (précision, rappel, F1 par méthode, répartition par type de contrat, etc.) sans recalcul
+applicatif.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\textwidth]{img/modele_donnees_dwh.png}
+  \caption{Schéma en étoile de l'entrepôt~: faits (toxicité par clause, verdict par document, contrat) et
+    dimensions partagées.}
+  \label{fig:dwh}
+\end{figure}
+
+\subsection{Panorama des modules}
+
+Le système a été construit module par module (M0 à M19), chaque module livré et validé indépendamment avant de
+passer au suivant. Le tableau~\ref{tab:modules} en donne un panorama condensé~; le détail complet figure dans le
+cahier des charges du projet (\texttt{docs/cahier\_des\_charges.md}).
+
+\begin{table}[H]
+  \centering
+  \caption{Panorama condensé des modules du projet.}
+  \label{tab:modules}
+  \small
+  \begin{tabular}{p{1.7cm}p{10.4cm}}
+    \toprule
+    Modules & Périmètre \\
+    \midrule
+    \mbox{M0--M2} & Socle du dépôt, couches du domaine (objets-valeurs, services), ports et cas d'usage avec faux
+      adaptateurs. \\
+    \mbox{M3--M4} & Persistance PostgreSQL idempotente ; extraction de fichiers déterministe, anonymisation,
+      segmentation en paragraphes numérotés. \\
+    \mbox{M5--M6} & Extraction pilotée par le LLM (citations vérifiées, réparation ou rejet motivé) ; contrôles qualité
+      et chargement transactionnel. \\
+    \mbox{M7--M8} & Référentiel juridique indexé (recherche vectorielle) ; détection à trois niveaux (règles,
+      embeddings + régression logistique, LLM en quatre variantes). \\
+    \mbox{M9--M11} & Évaluation au niveau document et entrepôt ; API HTTP pour l'interface ; documentation initiale. \\
+    \mbox{M12--M14} & Calibrage de l'extraction sur contrats réels ; étiquettes, quasi-doublons et découpage des
+      jeux ; référentiel juridique complet et valeurs sourcées. \\
+    \mbox{M15--M16} & Évaluation complète des méthodes (ce rapport, chapitre~\ref{chap:experimentation}) ; API étendue
+      pour l'interface. \\
+    \mbox{M18--M19} & Intégration du front conçu avec Claude Design ; chatbot ancré sur le contrat ouvert et le
+      référentiel juridique. \\
+    M17 & Livrables finaux~: ce rapport, schémas (ce chapitre), ADR, script de démonstration reproductible,
+      liste d'améliorations. \\
+    \bottomrule
+  \end{tabular}
+\end{table}

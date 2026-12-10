@@ -21,9 +21,11 @@ pdflatex -interaction=nonstopmode main.tex   # deuxième passe : table des mati�
 
 - `main.tex` — document racine (préambule, page de garde, assemblage des chapitres).
 - `titlepage.tex` — page de garde (logos Sorbonne Paris Nord + EID2, palette ETICS).
-- `sections/*.tex` — un fichier par chapitre.
+- `resume.tex` — résumé (une page, avant la table des matières).
+- `sections/*.tex` — un fichier par chapitre (introduction, généralités, architecture, méthodologie,
+  expérimentation, discussion, conclusion).
 - `bibliographie.tex` — références.
-- `img/` — logos.
+- `img/` — logos et schémas (architecture, modèles de données, graphiques de résultats).
 
 Résultats réels intégrés (`etics evaluate --split test --confirm-test`). Il reste des `% TODO` bloqués sur des
 éléments propres à la soutenance, pas au contenu technique : nom(s) des auteurs et date (`titlepage.tex`), et deux

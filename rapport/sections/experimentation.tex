@@ -1,7 +1,11 @@
 \chapter{Expérimentation et résultats}
 \label{chap:experimentation}
 
-\section{Jeu de données}
+Ce chapitre présente les données sur lesquelles le système a été évalué, les scores obtenus par chaque méthode de
+détection, les interfaces produites par le projet (API, front, chatbot) et les autres résultats et livrables du
+projet.
+
+\section{Données d'expérimentation}
 
 Les jeux \texttt{dev} et \texttt{test} contiennent chacun 20 documents (contrats de travail), répartis à parts
 égales (10/10) entre les dossiers \texttt{toxique} et \texttt{non\_toxique} selon le découpage stratifié et groupé
@@ -11,35 +15,56 @@ clauses (\texttt{dev} : 145 \texttt{non\_toxique}, 125 \texttt{toxique}) et 274 
 documents (limite documentée au chapitre~\ref{chap:discussion}) : aucune ventilation par origine n'est donc
 possible pour l'instant.
 
-\section{Comparaison des méthodes sur le jeu de validation (\texttt{dev})}
+\section{Résultats des méthodes de détection}
 
+\subsection{Comparaison sur le jeu de validation (\texttt{dev})}
+
+\begin{sloppypar}
 Le tableau~\ref{tab:resultats-dev} reprend l'export réel de \texttt{etics evaluate -{}-split dev}
 (\url{data/evaluation/dev/methodes.csv}). La colonne \og doc.\fg{} indique le nombre de documents sur 20
-effectivement évalués par la méthode --- une couverture incomplète (ex. \url{llm_rag/gpt-oss-120b},
+effectivement évalués par la méthode : une couverture incomplète (ex. \url{llm_rag/gpt-oss-120b},
 13\,/\,20) signifie que l'exécution de détection a été plafonnée ou interrompue pour ce modèle, et rend la
-comparaison de F1 avec les méthodes à couverture complète moins fiable.
+comparaison de F1 avec les méthodes à couverture complète moins fiable. La colonne \og appels\fg{} rapporte le
+nombre d'appels au LLM effectivement réalisés (un appel par clause, section~\ref{sec:methodes-detection}) et sert
+d'indicateur de sobriété~: \texttt{règles} et \texttt{embeddings\_ml} n'appellent jamais le LLM, tandis que les
+méthodes à couverture complète en consomment jusqu'à 270 (une par clause des 20 documents).
+\end{sloppypar}
 
 \begin{table}[H]
   \centering
   \caption{Résultats par méthode sur le jeu \texttt{dev} (document-niveau, seuil choisi par méthode).}
   \label{tab:resultats-dev}
   \small
-  \begin{tabular}{lcccccc}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{lccccccc}
     \toprule
-    Méthode & Doc. & Seuil & Précision & Rappel & F1 & ROC-AUC \\
+    Méthode & Doc. & Appels & Seuil & Précision & Rappel & F1 & ROC-AUC (PR-AUC) \\
     \midrule
-    règles                        & 20/20 & --  & \multicolumn{3}{c}{aucun seuil satisfaisant} & 0.50 \\
-    embeddings\_ml                 & 20/20 & 50  & 0.78 & 0.70 & 0.74 & 0.78 \\
-    llm\_zero / gpt-oss-120b       & 20/20 & 80  & 0.70 & 0.70 & 0.70 & 0.85 \\
-    llm\_zero / gpt-oss-20b        & 4/20  & 10  & 0.75 & 1.00 & 0.86 & 0.83 \\
-    llm\_fewshot / gpt-oss-120b    & 20/20 & 80  & 0.75 & 0.90 & \textbf{0.82} & 0.85 \\
-    llm\_fewshot / gpt-oss-20b     & 5/20  & 80  & 0.80 & 1.00 & 0.89 & 0.75 \\
-    llm\_rag / gpt-oss-120b        & 13/20 & 85  & 1.00 & 1.00 & 1.00 & 1.00 \\
-    llm\_rag / gpt-oss-20b         & 20/20 & 90  & 1.00 & 0.50 & 0.67 & 0.84 \\
-    llm\_rag\_fewshot / gpt-oss-120b & 20/20 & 85  & 1.00 & 0.60 & 0.75 & 0.84 \\
+    règles                        & 20/20 & 0   & --  & \multicolumn{3}{c}{aucun seuil satisfaisant} & 0.50 (0.50) \\
+    embeddings\_ml                 & 20/20 & 0   & 50  & 0.78 & 0.70 & 0.74 & 0.78 (0.75) \\
+    llm\_zero / gpt-oss-120b       & 20/20 & 270 & 80  & 0.70 & 0.70 & 0.70 & 0.85 (0.86) \\
+    llm\_zero / gpt-oss-20b        & 4/20  & 253 & 10  & 0.75 & 1.00 & 0.86 & 0.83 (0.92) \\
+    llm\_fewshot / gpt-oss-120b    & 20/20 & 270 & 80  & 0.75 & 0.90 & \textbf{0.82} & 0.85 (0.81) \\
+    llm\_fewshot / gpt-oss-20b     & 5/20  & 255 & 80  & 0.80 & 1.00 & 0.89 & 0.75 (0.90) \\
+    llm\_rag / gpt-oss-120b        & 13/20 & 186 & 85  & 1.00 & 1.00 & 1.00 & 1.00 (1.00) \\
+    llm\_rag / gpt-oss-20b         & 20/20 & 270 & 90  & 1.00 & 0.50 & 0.67 & 0.84 (0.83) \\
+    llm\_rag\_fewshot / gpt-oss-120b & 20/20 & 270 & 85  & 1.00 & 0.60 & 0.75 & 0.84 (0.83) \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{img/comparaison_f1_dev.png}
+  \caption{F1 par méthode sur le jeu \texttt{dev}, avec intervalle de confiance à 95~\% par \emph{bootstrap} ;
+    la ligne pointillée rouge marque l'exactitude du témoin trivial (0.59, section~\ref{sec:methodes-detection}).}
+  \label{fig:f1-dev}
+\end{figure}
+
+La figure~\ref{fig:f1-dev} montre que les intervalles de confiance des neuf combinaisons se recouvrent largement~:
+avec seulement 20 documents, aucune différence de F1 inférieure à une dizaine de points ne peut être considérée
+comme statistiquement tranchée. Toutes les méthodes fondées sur un LLM dépassent nettement le témoin trivial.
 
 Parmi les méthodes évaluées sur les 20 documents du jeu \texttt{dev}, \url{llm_fewshot/gpt-oss-120b} obtient
 le meilleur F1 à couverture complète (0.82) ; \url{llm_rag/gpt-oss-120b} atteint un F1 de 1.00 mais sur une
@@ -52,12 +77,12 @@ Ce choix ne maximise donc pas le F1 sur \texttt{dev} : le critère retenu par l'
 plutôt que le seul score. \url{llm_fewshot/gpt-oss-120b}, malgré un meilleur F1, ne justifie ses verdicts
 juridiques que par la connaissance implicite du modèle ; \url{llm_rag_fewshot/gpt-oss-120b} appuie chaque verdict
 de toxicité juridique sur des articles du Code du travail effectivement cités et vérifiés par le code
-(chapitre~\ref{chap:methodologie}), ce qui rend chaque décision contrôlable a posteriori --- une exigence jugée
+(chapitre~\ref{chap:methodologie}), ce qui rend chaque décision contrôlable a posteriori, une exigence jugée
 prioritaire sur un gain de F1 de quelques points, dans un système dont les verdicts peuvent être contestés. Ce
 choix est documenté dans l'ADR~0004 (\url{docs/adr/0004-choix-methode-production.md}).
 \end{sloppypar}
 
-\section{Confirmation sur le jeu de test}
+\subsection{Confirmation sur le jeu de test}
 
 Conformément au protocole (chapitre~\ref{chap:methodologie}), la méthode \url{llm_rag_fewshot/gpt-oss-120b}
 a été exécutée une seule fois sur le jeu \texttt{test}, avec le seuil figé à 85 (choisi sur \texttt{dev}).
@@ -67,16 +92,35 @@ Résultat réel (\texttt{etics evaluate -{}-split test -{}-confirm-test}, \url{d
   \centering
   \caption{Confirmation sur le jeu de test (20/20 documents, 274 appels LLM).}
   \label{tab:resultats-test}
-  \begin{tabular}{lcccc}
+  \resizebox{\textwidth}{!}{%
+  \begin{tabular}{cccccc}
     \toprule
-    Précision & Rappel & F1 & Exactitude & ROC-AUC \\
+    Précision & Rappel & F1 & Exactitude & ROC-AUC & PR-AUC \\
     \midrule
-    1.00~[1.00\,;\,1.00] & 0.40~[0.10\,;\,0.70] & 0.57~[0.22\,;\,0.82] & 0.70 & 0.91~[0.75\,;\,1.00] \\
+    1.00~[1.00\,;\,1.00] & 0.40~[0.10\,;\,0.70] & 0.57~[0.22\,;\,0.82] & 0.70 & 0.91~[0.75\,;\,1.00] & 0.88~[0.67\,;\,1.00] \\
     \bottomrule
-  \end{tabular}
+  \end{tabular}%
+  }
 \end{table}
 
-Matrice de confusion : VP~=~4, FP~=~0, FN~=~6, VN~=~10. Témoin trivial (M13) : exactitude~=~0.59.
+\begin{sloppypar}
+Matrice de confusion : VP~=~4, FP~=~0, FN~=~6, VN~=~10. Témoin trivial (M13) : exactitude~=~0.59. Avec 274 appels
+pour 274 clauses (section~\ref{sec:protocole-evaluation}), chaque clause du jeu de test a été scorée exactement
+une fois, sans appel supplémentaire ni appel évité par le cache (le jeu de test n'est exécuté qu'une seule fois,
+par construction du protocole). Conformément à la règle de verdict (maximum des niveaux de clause, seuil~85)~:
+les 4 vrais positifs sont les seuls documents \texttt{toxique} dont au moins une clause atteint le niveau~85~; les
+10 vrais négatifs sont les documents \texttt{non\_toxique} dont aucune clause ne l'atteint~; les 6 faux négatifs
+sont des documents \texttt{toxique} dont la clause la plus toxique reste sous ce seuil, sans toutefois être
+nulle (section suivante).
+\end{sloppypar}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.5\textwidth]{img/comparaison_f1_test.png}
+  \caption{F1 de la méthode confirmée sur \texttt{test} (0.57, intervalle [0.22\,;\,0.82]), comparé au témoin
+    trivial (ligne pointillée).}
+  \label{fig:f1-test}
+\end{figure}
 
 Le F1 confirmé sur \texttt{test} (0.57) est nettement inférieur à celui observé sur \texttt{dev} pour la même
 méthode (0.75) : avec seulement 20 documents par split, les intervalles de confiance à 95~\% sont larges
@@ -88,10 +132,10 @@ Dix documents du jeu \texttt{test}, classés \texttt{non\_toxique}, portent au m
 méthode et sont à relire en priorité (\url{data/evaluation/test/signalees_non_toxique.csv}, identifiants~:
 24, 27, 32, 38, 48, 56, 68, 72, 73, 78). Aucun des 6 faux négatifs n'a un score nul (aucune ligne dans
 \texttt{faux\_negatifs.csv}~: par définition ce fichier ne liste que les documents \texttt{toxique} dont
-\emph{aucune} clause n'a été signalée) --- la méthode a donc détecté un signal sur chacun des 6 documents
+\emph{aucune} clause n'a été signalée), la méthode a donc détecté un signal sur chacun des 6 documents
 toxiques manqués, insuffisant pour franchir le seuil~85.
 
-\section{Méthode retenue}
+\subsection{Méthode retenue en production}
 
 \begin{sloppypar}
 La méthode confirmée en production est \url{llm_rag_fewshot/gpt-oss-120b} (prompt \texttt{detection\_v1}),
@@ -100,9 +144,54 @@ cités et vérifiés par le code (chapitre~\ref{chap:methodologie}), ce qui la d
 à F1 égal ou supérieur sur \texttt{dev}.
 \end{sloppypar}
 
-\section{Script de démonstration}
+\section{Interfaces produites}
 
-Le script \texttt{make demo} exécute le pipeline complet (ingestion, extraction, détection, évaluation) sur un
-corpus synthétique, dans une base dédiée, avec un moteur LLM factice (\texttt{LLM\_BACKEND=stub}) ne nécessitant
-aucune clé d'API. Il permet à un tiers de reproduire la démonstration sans accès aux données réelles ni aux
-services externes.
+Au-delà des scores de détection, le projet produit trois interfaces qui exposent ces résultats à un utilisateur
+final~: une API HTTP, un front web et un chatbot ancré.
+
+\begin{sloppypar}
+\textbf{API HTTP.} Une API FastAPI mince au-dessus des cas d'usage (\url{/api/v1}), lancée par \texttt{make api}
+(\url{http://localhost:8001}, documentation interactive Swagger sur \url{/docs}) et décrite par un contrat
+Pydantic stable et versionné (\texttt{make openapi}, \url{docs/openapi.json}). Elle expose la liste paginée des
+documents avec filtres (type de contrat, méthode, niveau, \texttt{split}, désaccord) et statistiques globales
+(\url{GET /api/v1/documents}), un export CSV avec les mêmes filtres, le détail d'un document et de ses clauses, le
+verdict par méthode, la correction humaine d'une clause (\url{POST /api/v1/clauses/{id}/review}, toujours une
+nouvelle ligne d'annotation, jamais un écrasement), la liste des désaccords entre méthodes pour la file de
+relecture, les métriques au niveau document avec IC95~\%, et l'import d'un nouveau contrat.
+\end{sloppypar}
+
+\textbf{Front web.} \texttt{frontend/app/} est la version de l'interface conçue par l'équipe (export Claude
+Design, \texttt{frontend/design/}, copie brute jamais modifiée) branchée sur l'API réelle via un client unique
+(\texttt{frontend/app/api.js}), sans aucune logique métier côté front. \texttt{make ui} sert l'API et le front
+ensemble sur \url{http://localhost:8080}. Quatre pages principales~: liste des documents avec filtres et export
+CSV, détail d'un document avec correction humaine d'une clause, panneau d'assistant conversationnel, et import
+d'un contrat. Un test de fumée et un test de contrat (tous les chemins utilisés par le front existent dans
+\url{docs/openapi.json}) couvrent cette intégration.
+
+\textbf{Chatbot ancré.} Le cas d'usage \texttt{AskQuestion} (\url{POST /api/v1/chat}, commande
+\texttt{etics chat ask}) répond à une question sur deux portées~: \emph{document} (contexte~: clauses les plus
+proches de la question par recherche d'embeddings, champs du contrat, détections de toxicité avec justification)
+ou \emph{droit du travail} (contexte~: articles du référentiel juridique indexé). Il ne génère aucune requête SQL
+ni statistique sur le corpus, ne conserve aucun état côté serveur, et respecte les mêmes plafonds de sobriété que
+la détection (\texttt{LLM\_MAX\_CALLS\_PER\_RUN}, \texttt{LLM\_TOKEN\_BUDGET}).
+
+\section{Autres résultats et livrables}
+
+\begin{sloppypar}
+\textbf{Démonstration reproductible.} Le script \texttt{make demo} exécute le pipeline complet (ingestion,
+extraction, détection, évaluation) sur un corpus synthétique (12 contrats, 6 clauses toxiques distinctes et leurs
+6 équivalents sains), dans une base dédiée, avec un moteur LLM factice (\texttt{LLM\_BACKEND=stub}) ne nécessitant
+aucune clé d'API, puis sert le front sur un port dédié (\url{http://localhost:8081}). Il permet à un tiers de
+reproduire la démonstration sans accès aux données réelles ni aux services externes.
+
+\textbf{Référentiel juridique réel.} 1~006 articles des Livres~I et~II du Code du travail ont été chargés et
+indexés (\texttt{etics reference load}), rendant la portée \emph{droit} du chatbot et la méthode \url{llm_rag}
+testables sur des données réelles plutôt que sur un échantillon synthétique.
+
+\textbf{Schémas, choix documentés et pistes d'amélioration.} Les quatre schémas finaux du projet
+(figures~\ref{fig:couches}, \ref{fig:flux}, \ref{fig:bd} et \ref{fig:dwh}, chapitre~\ref{chap:methodologie}), la
+justification du choix de méthode de production (ADR~0004,
+\url{docs/adr/0004-choix-methode-production.md}) et la liste des limites connues avec leurs pistes de correction
+(\url{docs/ameliorations_futures.md}) sont des livrables à part entière du projet, discutés plus en détail au
+chapitre~\ref{chap:discussion}.
+\end{sloppypar}
