@@ -144,6 +144,122 @@ cités et vérifiés par le code (chapitre~\ref{chap:methodologie}), ce qui la d
 à F1 égal ou supérieur sur \texttt{dev}.
 \end{sloppypar}
 
+\section{Exploitation de l'entrepôt}
+\label{sec:exploitation-dwh}
+
+\begin{sloppypar}
+Au-delà de la comparaison méthode par méthode ci-dessus, l'entrepôt (schéma en étoile,
+section~\ref{sec:modele-dwh}) a été rechargé depuis les 198 documents réels effectivement en base (\texttt{etics
+recompute-ratios} puis \texttt{etics load-warehouse}) pour vérifier qu'il permet bien de répondre à des questions
+nouvelles par simple requête SQL, sans recalcul applicatif. Quatre requêtes exploratoires ont été menées~; les
+deux premières confirment des mécanismes déjà en jeu au chapitre précédent, la troisième révèle une limite de
+données, la dernière reste délibérément non concluante.
+\end{sloppypar}
+
+\subsection{Verdict sans seuil contre verdict calibré}
+
+\begin{sloppypar}
+\texttt{fact\_verdict\_document} porte un verdict \emph{sans seuil} (\texttt{is\_toxique\_pred}~: au moins une
+clause non saine signalée, quel que soit son niveau), distinct du verdict \emph{calibré} vu ci-dessus (tableaux
+\ref{tab:resultats-dev} et~\ref{tab:resultats-test}~: niveau maximal~$\geq$~seuil choisi sur \texttt{dev}). Comparé
+à la vérité terrain (\texttt{is\_toxique\_ref}) pour \url{llm_rag_fewshot/gpt-oss-120b}, ce verdict sans seuil
+inverse
+exactement le compromis du seuil~85~:
+\end{sloppypar}
+
+\begin{table}[H]
+  \centering
+  \caption{Verdict sans seuil contre verdict calibré, méthode de production.}
+  \label{tab:dwh-sans-seuil}
+  \small
+  \begin{tabular}{lcccc}
+    \toprule
+    & \multicolumn{2}{c}{Sans seuil (entrepôt)} & \multicolumn{2}{c}{Seuil~85 (chapitre~3)} \\
+    Split & Précision & Rappel & Précision & Rappel \\
+    \midrule
+    dev  & 0.60  & 0.90 & 1.00 & 0.60 \\
+    test & 0.625 & 1.00 & 1.00 & 0.40 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{sloppypar}
+Sans seuil, la méthode rattrape tous les documents toxiques de \texttt{test} (rappel~1.00) mais au prix de 6 faux
+positifs sur les 10 documents sains~; le seuil~85 fait l'inverse (aucun faux positif, 6 documents toxiques
+manqués). Ce chiffrage confirme, sur les deux splits indépendamment, le compromis déjà décrit en prose
+section~\ref{sec:protocole-evaluation}.
+\end{sloppypar}
+
+\begin{sloppypar}
+La même requête appliquée à \texttt{règles} montre VP~=~FP~=~0 sur les deux splits~: non par hasard, mais parce
+que cette méthode écrit \texttt{toxicity\_type\,=\,'saine'} et \texttt{level\_pct\,=\,0} sur l'intégralité de ses
+2~352 lignes de clauses (tous documents confondus), sans aucune exception. Sa ROC-AUC de 0.50 (tableau
+\ref{tab:resultats-dev}) n'est donc pas une performance proche du hasard~: c'est un score strictement constant,
+qui vaut mécaniquement 0.50 par la règle des ex-\ae quo de la formule (section~\ref{sec:protocole-evaluation}).
+\end{sloppypar}
+
+\subsection{Type de clause le plus souvent signalé}
+
+\begin{sloppypar}
+83~\% des clauses du corpus (2~177 sur 2~626) n'ont aucun \texttt{type\_clause} renseigné. Ce n'est pas une
+anomalie~: les treize valeurs de \texttt{ClauseType} forment une liste ciblée de catégories potentiellement
+toxiques (non-concurrence, mobilité, confidentialité, \dots)~; une clause ordinaire (identité, lieu de travail,
+horaires de base) n'en recoupe aucune et reste donc non typée, conformément à la règle « jamais une valeur
+devinée ». Cinq des treize types n'apparaissent même jamais dans ce corpus (astreinte, télétravail, objectifs,
+non\_debauchage, delegation\_pouvoirs). Sur les huit types effectivement présents, les méthodes ne convergent pas~:
+\end{sloppypar}
+
+\begin{table}[H]
+  \centering
+  \caption{Part des clauses signalées (non saines) par type, sur \texttt{dev}+\texttt{test}.}
+  \label{tab:dwh-type-clause}
+  \small
+  \begin{tabular}{lcc}
+    \toprule
+    Type de clause & \texttt{embeddings\_ml} & Méthodes LLM (plage) \\
+    \midrule
+    confidentialité           & 28.6~\% & 14.3 -- 30.0~\% \\
+    exclusivité               & 33.3~\% & 0 -- 8.3~\% \\
+    mobilité                  & 31.3~\% & 0 -- 9.1~\% \\
+    non-concurrence (n=3)     & 33.3~\% & 0~\% (toutes méthodes LLM) \\
+    propriété intellectuelle  & 25.0~\% & 0~\% (toutes méthodes LLM) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{sloppypar}
+\texttt{embeddings\_ml} signale une proportion assez uniforme (25 à 33~\%) quel que soit le type, tandis que les
+quatre méthodes fondées sur un LLM se concentrent presque exclusivement sur les clauses de confidentialité et ne
+signalent quasiment jamais les autres types pourtant typés (0~\% sur non-concurrence et propriété intellectuelle,
+toutes méthodes LLM confondues). Les effectifs par cellule restent toutefois modestes (n=3 à 33) et ne permettent
+pas de conclure au-delà de ce contraste qualitatif entre les deux familles de méthodes.
+\end{sloppypar}
+
+\subsection{Désaccord entre méthodes sur une même clause}
+
+\begin{sloppypar}
+Le niveau maximal et minimal attribué à une même clause, toutes méthodes confondues, s'écarte jusqu'à 90 points
+(sur une échelle~0--100)~: par exemple la clause~46 du document~9 reçoit~0 de \url{llm_zero/gpt-oss-120b} et~90 de
+\url{llm_fewshot/gpt-oss-120b}. Les dix plus gros désaccords portent \emph{tous} sur des clauses sans
+\texttt{type\_clause} (section précédente)~: ce sont donc les clauses les plus ambiguës qui échappent le plus à
+tout repère de catégorie, cohérent avec l'hypothèse que la typologie aide à stabiliser le jugement du modèle.
+\end{sloppypar}
+
+\subsection{Piste explorée et non concluante~: SMIC et clauses toxiques}
+
+\begin{sloppypar}
+Une quatrième requête a cherché un lien entre \texttt{fact\_contrat.is\_sous\_smic} et la proportion de clauses
+toxiques du contrat. Sur l'ensemble du corpus, 110 des 138 contrats dont le ratio SMIC est connu appartiennent à
+\texttt{train}, où seule la méthode \texttt{règles} a tourné~: leur taux de clauses toxiques y est donc
+structurellement nul (section précédente) et ne mesure rien. Restreint à \texttt{dev}+\texttt{test}, seuls
+\textbf{trois} contrats sont sous le SMIC (un par \texttt{dev/non\_toxique}, \texttt{dev/toxique} et
+\texttt{test/toxique}~; aucun en \texttt{test/non\_toxique}), et le sens de l'écart s'inverse d'un split à
+l'autre (le contrat toxique sous SMIC a un taux de clauses signalées plus bas que les contrats toxiques au-dessus
+du SMIC sur \texttt{dev}, plus haut sur \texttt{test}). Avec un effectif aussi réduit, cette piste est rapportée
+comme \textbf{non concluante}, et non comme une tendance~: elle illustre une limite d'échantillon
+(chapitre~\ref{chap:discussion}) plutôt qu'un résultat.
+\end{sloppypar}
+
 \section{Interfaces produites}
 
 Au-delà des scores de détection, le projet produit trois interfaces qui exposent ces résultats à un utilisateur
