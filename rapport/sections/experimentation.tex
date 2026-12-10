@@ -445,8 +445,10 @@ Python, pas un serveur PostgreSQL). Depuis un clone du dépôt~:
 Sans \texttt{GROQ\_API\_KEY}, \texttt{make demo} bascule automatiquement sur un moteur LLM factice
 (\texttt{LLM\_BACKEND=stub})~: le pipeline et l'import fonctionnent de bout en bout sans clé ni coût, mais le
 verdict obtenu sur un contrat importé n'est alors pas exploitable, la méthode de production
-(\texttt{llm\_rag\_fewshot}) étant fondée sur un LLM~; avec une clé réelle, chaque clause du contrat importé
-déclenche un appel LLM effectif, plafonné par \texttt{LLM\_MAX\_CALLS\_PER\_RUN}.
+(\texttt{llm\_rag\_fewshot}) étant fondée sur un LLM. En renseignant en plus une clé Groq réelle dans
+\texttt{.env} (\texttt{GROQ\_API\_KEY}), la même étape~6 obtient, elle aussi, un verdict de toxicité exploitable
+sur le contrat importé~: chaque clause déclenche alors un appel LLM effectif, plafonné par
+\texttt{LLM\_MAX\_CALLS\_PER\_RUN}.
 
 \textbf{Rejouer les résultats sans pipeline ni LLM.} Le contenu de la base de démonstration ci-dessus (12 contrats,
 6 clauses toxiques distinctes et leurs 6 équivalents sains~; schéma opérationnel et entrepôt,
