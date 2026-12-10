@@ -48,7 +48,17 @@ legend{font-size:14px;font-weight:700;margin-bottom:10px}
 .go:disabled{opacity:.5;cursor:not-allowed}
 h2{margin:0;font-family:"Exo 2",Inter,sans-serif;font-size:18px}
 ul{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
-li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #E6EEF3;border-radius:10px;padding:12px 14px}
+li{display:flex;flex-direction:column;align-items:stretch;gap:10px;border:1px solid #E6EEF3;border-radius:10px;padding:12px 14px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.verdict{border-radius:8px;padding:10px 12px;border:1px solid}
+.verdict.toxic{background:#FDE7E4;border-color:#F4A9A0}
+.verdict.healthy{background:#E6F4EA;border-color:#9FD3B0}
+.v-head{display:flex;align-items:baseline;gap:10px;font-size:14px}
+.verdict.toxic .v-head strong{color:var(--red)}
+.verdict.healthy .v-head strong{color:var(--green)}
+.v-empty{margin:6px 0 0;font-size:13px;color:var(--muted)}
+.findings{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:6px}
+.findings li{border:0;padding:0;display:block;font-size:13px;color:#24343F}
 .badge{display:inline-flex;align-items:center;font-size:13px;font-weight:600;border-radius:6px;padding:3px 8px;min-width:100px;border:1px solid}
 .ok{color:var(--green);background:#E6F4EA;border-color:#9FD3B0}
 .ko{color:var(--red);background:#FDE7E4;border-color:#F4A9A0}
@@ -95,7 +105,7 @@ li{display:flex;flex-wrap:wrap;align-items:center;gap:12px;border:1px solid #E6E
 <fieldset>
 <legend>Mode</legend>
 <div class="modes">
-<label class="mode on" id="m-analyse"><span class="t"><input type="radio" name="mode" value="analyse" checked>Analyser</span><span class="d">Anonymise, extrait et charge en base.</span></label>
+<label class="mode on" id="m-analyse"><span class="t"><input type="radio" name="mode" value="analyse" checked>Analyser</span><span class="d">Anonymise, extrait, charge en base puis détecte la toxicité des clauses.</span></label>
 <label class="mode" id="m-simulation"><span class="t"><input type="radio" name="mode" value="simulation">Simulation</span><span class="d">Contrôle sans rien écrire.</span></label>
 </div>
 </fieldset>
@@ -131,23 +141,52 @@ function pick(file) {
   if (file) { $("pname").textContent = file.name; $("psize").textContent = "Fichier sélectionné · " + size(file.size); }
 }
 
+function renderVerdict(a) {
+  const box = document.createElement("div");
+  box.className = "verdict " + (a.verdict_is_toxic ? "toxic" : "healthy");
+  const head = document.createElement("div"); head.className = "v-head";
+  const strong = document.createElement("strong"); strong.textContent = a.verdict_is_toxic ? "Toxique" : "Non toxique";
+  const score = document.createElement("span"); score.textContent = "Score " + a.verdict_level + " / 100";
+  head.append(strong, score);
+  box.append(head);
+  if (a.findings && a.findings.length) {
+    const ul = document.createElement("ul"); ul.className = "findings";
+    for (const f of a.findings) {
+      const item = document.createElement("li");
+      const b = document.createElement("b"); b.textContent = "Clause " + f.position + " (" + f.toxicity_type.replace(/_/g, " ") + ", niveau " + f.level + ") : ";
+      item.append(b, document.createTextNode(f.justification));
+      ul.append(item);
+    }
+    box.append(ul);
+  } else {
+    const p = document.createElement("p"); p.className = "v-empty"; p.textContent = "Aucune clause toxique signalée.";
+    box.append(p);
+  }
+  return box;
+}
+
 function addRow(name, m) {
   $("empty").hidden = true;
   const li = document.createElement("li");
+  const row = document.createElement("div"); row.className = "row";
   const badge = document.createElement("span");
   const file = document.createElement("span"); file.className = "file"; file.textContent = name;
   const tag = document.createElement("span"); tag.className = "mode-tag"; tag.textContent = LABELS[m];
   const msg = document.createElement("span"); msg.className = "msg";
-  li.append(badge, file, tag, msg);
+  row.append(badge, file, tag, msg);
+  li.append(row);
   $("results").prepend(li);
-  return (status, text, documentId) => {
+  return (status, text, documentId, analysis) => {
     const [cls, label] = BADGES[status]; badge.className = "badge " + cls; badge.textContent = label; msg.textContent = text;
     if (documentId) {
       const link = document.createElement("a");
       link.href = "Assistant.dc.html?document_id=" + documentId;
       link.textContent = "Poser des questions à l'assistant";
       link.style.cssText = "font-size:14px;font-weight:600;color:#0A6E96";
-      li.append(link);
+      row.append(link);
+    }
+    if (analysis && analysis.verdict_is_toxic !== null && analysis.verdict_is_toxic !== undefined) {
+      li.append(renderVerdict(analysis));
     }
   };
 }
@@ -180,7 +219,7 @@ async function send() {
       accepte: "Analysé et chargé en base (document n° " + a.document_id + ")." + warn,
       doublon: "Ce document a déjà été analysé (n° " + a.document_id + ") : rien n'a été rechargé." + warn,
     }[a.status];
-    update(a.status, text, a.document_id);
+    update(a.status, text, a.document_id, a);
   } catch (e) {
     update("error", "Le serveur est injoignable, ou le fichier a été refusé : " + e.message);
   }
