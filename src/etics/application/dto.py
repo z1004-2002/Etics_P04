@@ -201,6 +201,7 @@ class IngestItem:
     reason: str | None = None
     warning: str | None = None
     quality: QualityReport | None = None
+    detection: "DocumentDetection | None" = None
 
 
 @dataclass(frozen=True)

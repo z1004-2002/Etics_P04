@@ -18,6 +18,7 @@ from etics.application.dto import (
     ContractExtraction,
     DetectionDocument,
     DetectionPlan,
+    DocumentDetection,
     ExtractedText,
     ExtractionPlan,
     IngestedDocument,
@@ -317,6 +318,13 @@ class InMemoryDetectionRepository:
     def documents_in_split(self, split: Split) -> list[DetectionDocument]:
         return self._by_split.get(split, [])
 
+    def document_by_id(self, document_id: int) -> DetectionDocument | None:
+        for docs in self._by_split.values():
+            for document in docs:
+                if document.document_id == document_id:
+                    return document
+        return None
+
     def scored_document_ids(
         self, split: Split, source: AssessmentSource, model: str, prompt_version: str
     ) -> set[int]:
@@ -343,6 +351,18 @@ class InMemoryToxicityRepository:
 
     def list_for_clause(self, clause_id: int) -> list[ToxicityAssessment]:
         return [a for a in self.saved if a.clause_id == clause_id]
+
+
+class FakeDocumentToxicityDetection:
+    """Remplace `DetectToxicity.execute_document` : rejoue un résultat préparé."""
+
+    def __init__(self, result: DocumentDetection) -> None:
+        self._result = result
+        self.calls: list[int] = []
+
+    def execute_document(self, document_id: int) -> DocumentDetection:
+        self.calls.append(document_id)
+        return self._result
 
 
 class FakeDocumentDetector:

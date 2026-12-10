@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from etics.application.dto import ClauseFinding, DocumentDetection
 from etics.application.evaluation import MethodKey, ScoredDocument, SplitMembership
 from etics.application.read_models import (
     AssessmentView,
@@ -28,10 +29,11 @@ from etics.application.use_cases.search_legal_reference import SearchLegalRefere
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.container import ApiServices
 from etics.domain.services.document_verdict import MaxLevelPolicy
-from etics.domain.value_objects import LabelDataset, Split
+from etics.domain.value_objects import LabelDataset, Split, ToxicityType
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
 from etics.interfaces.api.app import create_app
 from tests.fakes.fakes import (
+    FakeDocumentToxicityDetection,
     FakeEmbedder,
     FakeHealthProbe,
     FakeLLMClient,
@@ -43,6 +45,17 @@ from tests.fakes.fakes import (
     InMemoryVectorStore,
 )
 from tests.unit.application.test_ingest_folder import Setup
+
+UPLOAD_DETECTION = DocumentDetection(
+    document_id=1,
+    filename="c.txt",
+    label_dataset=None,
+    nb_clauses=1,
+    nb_saved=1,
+    verdict_level=70,
+    verdict_is_toxic=True,
+    findings=(ClauseFinding(1, ToxicityType.LEGALLY_TOXIC, 70, "Raison."),),
+)
 
 ASSESSMENT = AssessmentView(
     "regles", "", "", "toxique_juridiquement", 80, "Raison.", ("L1",), False, None
@@ -121,7 +134,11 @@ def client(tmp_path: Path, toxicity: InMemoryToxicityRepository) -> Iterator[Tes
             documents=QueryDocuments(queries=queries, policy=policy),
             prompts=FakePromptProvider(),
         ),
-        analyze=AnalyzeUploadedDocument(ingest=Setup().folder, directory=tmp_path),
+        analyze=AnalyzeUploadedDocument(
+            ingest=Setup().folder,
+            detection=FakeDocumentToxicityDetection(UPLOAD_DETECTION),
+            directory=tmp_path,
+        ),
         health=CheckHealth(
             probe=FakeHealthProbe("ok"),
             llm_backend="stub",
@@ -350,6 +367,21 @@ def test_upload_then_analysis_returns_the_document_id(client: TestClient) -> Non
     body = response.json()
     assert (body["status"], body["analysis"]["status"]) == ("saved", "accepte")
     assert body["analysis"]["document_id"] == 1
+
+
+def test_upload_then_analysis_also_returns_the_toxicity_verdict(client: TestClient) -> None:
+    response = client.post("/api/v1/documents", params={"filename": "c.txt"}, content=b"contrat")
+
+    analysis = response.json()["analysis"]
+    assert (analysis["verdict_is_toxic"], analysis["verdict_level"]) == (True, 70)
+    assert analysis["findings"] == [
+        {
+            "position": 1,
+            "toxicity_type": "toxique_juridiquement",
+            "level": 70,
+            "justification": "Raison.",
+        }
+    ]
 
 
 def test_upload_without_analysis_only_stores_the_file(client: TestClient) -> None:

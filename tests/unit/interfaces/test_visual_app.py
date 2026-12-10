@@ -5,13 +5,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from etics.application.dto import DocumentDetection
 from etics.application.read_models import ClauseView, DocumentContext
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
 from etics.application.use_cases.browse_documents import BrowseDocuments
 from etics.application.use_cases.store_uploaded_document import StoreUploadedDocument
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
 from etics.interfaces.api.visual_app import DESIGN_DIR, create_visual_app
-from tests.fakes.fakes import InMemoryDocumentQueries
+from tests.fakes.fakes import FakeDocumentToxicityDetection, InMemoryDocumentQueries
 from tests.unit.application.test_ingest_folder import Setup
 
 pytestmark = pytest.mark.skipif(
@@ -31,7 +32,11 @@ def client(upload_dir: Path) -> TestClient:
         allowed_extensions=(".pdf",),
         max_bytes=1024,
     )
-    analysis = AnalyzeUploadedDocument(ingest=Setup().folder, directory=upload_dir)
+    analysis = AnalyzeUploadedDocument(
+        ingest=Setup().folder,
+        detection=FakeDocumentToxicityDetection(DocumentDetection(1, "x", None, 0, 0)),
+        directory=upload_dir,
+    )
     context = DocumentContext(
         5, "demo.pdf", {"employer_name": "ACME"}, (ClauseView(10, 1, "Texte anonymisé", "Objet"),)
     )

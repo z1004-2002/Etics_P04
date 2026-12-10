@@ -21,6 +21,10 @@ class SplitRepository(Protocol):
 class DetectionRepository(Protocol):
     def documents_in_split(self, split: Split) -> list[DetectionDocument]: ...
 
+    def document_by_id(self, document_id: int) -> DetectionDocument | None:
+        """Un document précis, quel que soit son split (ou l'absence de split)."""
+        ...
+
     def training_samples(self) -> list[TrainingSample]:
         """Documents du seul split `train` (jamais `dev` ni `test`)."""
         ...

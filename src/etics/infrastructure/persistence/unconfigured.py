@@ -62,6 +62,9 @@ class UnconfiguredDetectionRepository:
     def documents_in_split(self, split: Split) -> list[DetectionDocument]:
         raise ConfigurationError(MESSAGE)
 
+    def document_by_id(self, document_id: int) -> DetectionDocument | None:
+        raise ConfigurationError(MESSAGE)
+
     def training_samples(self) -> list[TrainingSample]:
         raise ConfigurationError(MESSAGE)
 

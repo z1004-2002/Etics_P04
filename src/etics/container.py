@@ -11,6 +11,7 @@ from etics.application.document_detectors import (
     ClassifierDocumentDetector,
     PerClauseDocumentDetector,
 )
+from etics.application.dto import DocumentDetection
 from etics.application.errors import LLMUnavailableError
 from etics.application.label_folders import LabelFolders
 from etics.application.llm_detector import LlmRagFewshotDetector
@@ -235,10 +236,28 @@ def build_store_uploaded_document(settings: Settings) -> StoreUploadedDocument:
     )
 
 
+class _LazyProductionDetection:
+    """Construit `DetectToxicity` au premier appel seulement : la construction lit la base
+    (fuite few-shot), ce qui échouerait au démarrage de l'API si `DATABASE_URL` est absent,
+    avant même qu'un document soit importé."""
+
+    def __init__(self, settings: Settings, method: "DetectionMethod") -> None:
+        self._settings = settings
+        self._method = method
+        self._detect: DetectToxicity | None = None
+
+    def execute_document(self, document_id: int) -> DocumentDetection:
+        if self._detect is None:
+            self._detect = build_detect_toxicity(self._settings, self._method)
+        return self._detect.execute_document(document_id)
+
+
 def build_analyze_uploaded_document(settings: Settings) -> AnalyzeUploadedDocument:
-    """Analyse (ingestion) des fichiers rangés dans `<DATASET_DIR>/<NEW_DOCUMENTS_SUBDIR>`."""
+    """Ingestion puis détection (méthode de production, ADR 0004) des fichiers déposés
+    dans `<DATASET_DIR>/<NEW_DOCUMENTS_SUBDIR>`."""
     return AnalyzeUploadedDocument(
         ingest=build_ingest_folder(settings),
+        detection=_LazyProductionDetection(settings, DetectionMethod.LLM_RAG_FEWSHOT),
         directory=settings.dataset_dir / settings.new_documents_subdir,
     )
 

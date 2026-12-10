@@ -38,6 +38,16 @@ _CONTRACTS = text(
     WHERE d.split = :split
     """
 )
+_DOCUMENT_BY_ID = text(
+    """
+    SELECT document_id, filename, label_dataset, group_id FROM document
+    WHERE document_id = :document_id
+    """
+)
+_CLAUSES_BY_DOCUMENT = text(
+    "SELECT * FROM clause WHERE document_id = :document_id ORDER BY position"
+)
+_CONTRACT_BY_DOCUMENT = text("SELECT * FROM contrat WHERE document_id = :document_id")
 _OUTSIDE_TRAIN = text(
     """
     SELECT c.text FROM clause c JOIN document d ON d.document_id = c.document_id
@@ -95,6 +105,24 @@ class PostgresDetectionRepository:
             )
             for row, clauses, contract in self._load(split)
         ]
+
+    def document_by_id(self, document_id: int) -> DetectionDocument | None:
+        params = {"document_id": document_id}
+        with self._engine.connect() as connection:
+            row = connection.execute(_DOCUMENT_BY_ID, params).mappings().first()
+            if row is None:
+                return None
+            clause_rows = connection.execute(_CLAUSES_BY_DOCUMENT, params).mappings().all()
+            contract_row = connection.execute(_CONTRACT_BY_DOCUMENT, params).mappings().first()
+        clauses = tuple(mapping.clause_from_row(dict(r)) for r in clause_rows)
+        contract = mapping.contract_from_row(dict(contract_row)) if contract_row else None
+        return DetectionDocument(
+            document_id=row["document_id"],
+            filename=row["filename"],
+            label_dataset=_label(row["label_dataset"]),
+            clauses=clauses,
+            contract=contract,
+        )
 
     def training_samples(self) -> list[TrainingSample]:
         return [

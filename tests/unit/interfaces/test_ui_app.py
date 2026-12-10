@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from etics.application.dto import DocumentDetection
 from etics.application.read_models import DocumentStats
 from etics.application.use_cases.analyze_uploaded_document import AnalyzeUploadedDocument
 from etics.application.use_cases.ask_question import AskQuestion
@@ -21,6 +22,7 @@ from etics.domain.services.document_verdict import MaxLevelPolicy
 from etics.infrastructure.raw_document_store import FileSystemRawDocumentStore
 from etics.interfaces.api.ui_app import create_ui_app
 from tests.fakes.fakes import (
+    FakeDocumentToxicityDetection,
     FakeEmbedder,
     FakeHealthProbe,
     FakeLLMClient,
@@ -58,7 +60,11 @@ def client(tmp_path: Path) -> Iterator[TestClient]:
             documents=QueryDocuments(queries=queries, policy=policy),
             prompts=FakePromptProvider(),
         ),
-        analyze=AnalyzeUploadedDocument(ingest=Setup().folder, directory=tmp_path),
+        analyze=AnalyzeUploadedDocument(
+            ingest=Setup().folder,
+            detection=FakeDocumentToxicityDetection(DocumentDetection(1, "x", None, 0, 0)),
+            directory=tmp_path,
+        ),
         health=CheckHealth(
             probe=FakeHealthProbe("ok"),
             llm_backend="stub",

@@ -74,6 +74,13 @@ class DetectToxicity:
             method, split, tuple(results), stopped_reason=stopped, nb_skipped=nb_skipped
         )
 
+    def execute_document(self, document_id: int) -> DocumentDetection:
+        """Détection immédiate d'un document précis, hors split (ex. document importé)."""
+        document = self._repository.document_by_id(document_id)
+        if document is None:
+            raise NotFoundError(f"Document introuvable : {document_id}.")
+        return self._detect_one(document, complete=True)
+
     def _detect_one(self, document: DetectionDocument, *, complete: bool) -> DocumentDetection:
         outcomes = self._detector.detect_document(document)
         assessments: list[ToxicityAssessment] = []

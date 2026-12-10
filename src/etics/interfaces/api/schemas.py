@@ -237,11 +237,22 @@ def chat_out(answer: ChatAnswer) -> ChatOut:
     )
 
 
+class FindingOut(BaseModel):
+    position: int
+    toxicity_type: ToxicityType
+    level: int
+    justification: str
+
+
 class AnalysisOut(BaseModel):
     status: str
     document_id: int | None
     message: str
     warning: str
+    verdict_is_toxic: bool | None = None
+    verdict_level: int | None = None
+    nb_clauses: int | None = None
+    findings: list[FindingOut] = Field(default_factory=list)
 
 
 class UploadOut(BaseModel):
@@ -430,11 +441,24 @@ def disagreement_out(item: DisagreementRow) -> DisagreementOut:
 
 
 def analysis_out(item: IngestItem) -> AnalysisOut:
+    detection = item.detection
     return AnalysisOut(
         status=item.status.value,
         document_id=item.document_id,
         message=item.reason or "",
         warning=item.warning or "",
+        verdict_is_toxic=detection.verdict_is_toxic if detection else None,
+        verdict_level=detection.verdict_level if detection else None,
+        nb_clauses=detection.nb_clauses if detection else None,
+        findings=[
+            FindingOut(
+                position=f.position,
+                toxicity_type=f.toxicity_type,
+                level=f.level,
+                justification=f.justification,
+            )
+            for f in (detection.findings if detection else ())
+        ],
     )
 
 

@@ -132,6 +132,22 @@ def test_budget_exhaustion_stops_the_run_and_keeps_what_was_done() -> None:
     assert len(toxicity.saved) == 2
 
 
+def test_execute_document_detects_a_single_document_regardless_of_split() -> None:
+    use_case, toxicity = build(FakeDocumentDetector([[hit(10), hit(70)]]), [document(1)])
+
+    item = use_case.execute_document(1)
+
+    assert (item.document_id, item.verdict_level, item.verdict_is_toxic) == (1, 70, True)
+    assert len(toxicity.saved) == 2
+
+
+def test_execute_document_on_an_unknown_id_is_an_error() -> None:
+    use_case, _ = build(FakeDocumentDetector([]), [])
+
+    with pytest.raises(NotFoundError, match="42"):
+        use_case.execute_document(42)
+
+
 def test_empty_split_is_an_error() -> None:
     use_case, _ = build(FakeDocumentDetector([]), [])
 
