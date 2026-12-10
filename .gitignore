@@ -17,8 +17,6 @@ data/*
 dataset/**/*
 !dataset/**/.gitkeep
 !dataset/.gitkeep
-legal/*
-!legal/.gitkeep
 
 # Démo M17 : corpus et artefacts régénérés par `make demo`
 demo/
