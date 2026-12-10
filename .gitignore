@@ -29,3 +29,13 @@ node_modules/
 frontend/app/dist/
 .import_linter_cache/
 other/
+
+# Rapport LaTeX : artefacts de compilation
+rapport/*.aux
+rapport/*.log
+rapport/*.out
+rapport/*.toc
+rapport/*.synctex.gz
+rapport/*.fls
+rapport/*.fdb_latexmk
+rapport/sections/*.aux

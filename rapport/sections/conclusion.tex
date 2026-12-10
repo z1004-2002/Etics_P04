@@ -1,0 +1,22 @@
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+Ce projet a permis de construire, de bout en bout, une chaîne qui transforme des contrats de travail non
+structurés en données structurées et fiables, puis évalue la toxicité de leurs clauses selon six méthodes
+comparées sur des critères communs. L'architecture en couches, les contrôles de qualité des données et le
+référentiel juridique indexé visent un objectif simple~: que chaque verdict produit par le système puisse être
+justifié, et jamais deviné.
+
+Sur le jeu \texttt{test}, la méthode confirmée en production (\texttt{llm\_rag\_fewshot/gpt-oss-120b}) atteint une
+précision parfaite (1,00) pour un rappel de 0,40 : elle ne se trompe jamais quand elle signale un document, mais en
+manque une partie. Ce choix n'est pas celui du meilleur F1 sur \texttt{dev} --- \texttt{llm\_fewshot/gpt-oss-120b}
+fait mieux (0,82 contre 0,75) --- mais celui de l'\textbf{explicabilité} : chaque verdict de toxicité juridique
+qu'il produit s'appuie sur des articles du Code du travail effectivement cités et vérifiés par le code, ce qui le
+rend contestable et vérifiable a posteriori, contrairement à une méthode qui ne justifierait un verdict que par la
+connaissance implicite d'un modèle (ADR~0004). C'est, au fond, le principe qui a guidé l'ensemble du projet~:
+préférer un système moins performant mais contrôlable à un système plus performant mais opaque.
+
+Les perspectives ouvertes par ce travail dépassent le seul cadre des contrats de travail~: la même démarche ---
+extraction structurée, contrôle de qualité, détection outillée par des LLM vérifiables --- s'applique à d'autres
+familles de contrats de la vie en société (assurance, bail, crédit, abonnement), et plus largement à toute
+production écrite où l'équilibre entre les parties mérite d'être rendu visible.

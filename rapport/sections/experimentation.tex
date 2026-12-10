@@ -1,0 +1,108 @@
+\chapter{Expérimentation et résultats}
+\label{chap:experimentation}
+
+\section{Jeu de données}
+
+Les jeux \texttt{dev} et \texttt{test} contiennent chacun 20 documents (contrats de travail), répartis à parts
+égales (10/10) entre les dossiers \texttt{toxique} et \texttt{non\_toxique} selon le découpage stratifié et groupé
+par quasi-doublons décrit au chapitre~\ref{chap:methodologie} ; ces 20 documents couvrent respectivement 270
+clauses (\texttt{dev} : 145 \texttt{non\_toxique}, 125 \texttt{toxique}) et 274 clauses (\texttt{test} : 147
+\texttt{non\_toxique}, 127 \texttt{toxique}). La colonne \texttt{origine} n'est renseignée pour aucun des 40
+documents (limite documentée au chapitre~\ref{chap:discussion}) : aucune ventilation par origine n'est donc
+possible pour l'instant.
+
+\section{Comparaison des méthodes sur le jeu de validation (\texttt{dev})}
+
+Le tableau~\ref{tab:resultats-dev} reprend l'export réel de \texttt{etics evaluate -{}-split dev}
+(\url{data/evaluation/dev/methodes.csv}). La colonne \og doc.\fg{} indique le nombre de documents sur 20
+effectivement évalués par la méthode --- une couverture incomplète (ex. \url{llm_rag/gpt-oss-120b},
+13\,/\,20) signifie que l'exécution de détection a été plafonnée ou interrompue pour ce modèle, et rend la
+comparaison de F1 avec les méthodes à couverture complète moins fiable.
+
+\begin{table}[H]
+  \centering
+  \caption{Résultats par méthode sur le jeu \texttt{dev} (document-niveau, seuil choisi par méthode).}
+  \label{tab:resultats-dev}
+  \small
+  \begin{tabular}{lcccccc}
+    \toprule
+    Méthode & Doc. & Seuil & Précision & Rappel & F1 & ROC-AUC \\
+    \midrule
+    règles                        & 20/20 & --  & \multicolumn{3}{c}{aucun seuil satisfaisant} & 0.50 \\
+    embeddings\_ml                 & 20/20 & 50  & 0.78 & 0.70 & 0.74 & 0.78 \\
+    llm\_zero / gpt-oss-120b       & 20/20 & 80  & 0.70 & 0.70 & 0.70 & 0.85 \\
+    llm\_zero / gpt-oss-20b        & 4/20  & 10  & 0.75 & 1.00 & 0.86 & 0.83 \\
+    llm\_fewshot / gpt-oss-120b    & 20/20 & 80  & 0.75 & 0.90 & \textbf{0.82} & 0.85 \\
+    llm\_fewshot / gpt-oss-20b     & 5/20  & 80  & 0.80 & 1.00 & 0.89 & 0.75 \\
+    llm\_rag / gpt-oss-120b        & 13/20 & 85  & 1.00 & 1.00 & 1.00 & 1.00 \\
+    llm\_rag / gpt-oss-20b         & 20/20 & 90  & 1.00 & 0.50 & 0.67 & 0.84 \\
+    llm\_rag\_fewshot / gpt-oss-120b & 20/20 & 85  & 1.00 & 0.60 & 0.75 & 0.84 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Parmi les méthodes évaluées sur les 20 documents du jeu \texttt{dev}, \url{llm_fewshot/gpt-oss-120b} obtient
+le meilleur F1 à couverture complète (0.82) ; \url{llm_rag/gpt-oss-120b} atteint un F1 de 1.00 mais sur une
+couverture partielle (13/20) et n'est donc pas directement comparable. La méthode effectivement retenue pour la
+confirmation sur \texttt{test} (section suivante) est \url{llm_rag_fewshot/gpt-oss-120b} (F1~=~0.75 sur
+\texttt{dev}).
+
+\begin{sloppypar}
+Ce choix ne maximise donc pas le F1 sur \texttt{dev} : le critère retenu par l'équipe est l'\textbf{explicabilité}
+plutôt que le seul score. \url{llm_fewshot/gpt-oss-120b}, malgré un meilleur F1, ne justifie ses verdicts
+juridiques que par la connaissance implicite du modèle ; \url{llm_rag_fewshot/gpt-oss-120b} appuie chaque verdict
+de toxicité juridique sur des articles du Code du travail effectivement cités et vérifiés par le code
+(chapitre~\ref{chap:methodologie}), ce qui rend chaque décision contrôlable a posteriori --- une exigence jugée
+prioritaire sur un gain de F1 de quelques points, dans un système dont les verdicts peuvent être contestés. Ce
+choix est documenté dans l'ADR~0004 (\url{docs/adr/0004-choix-methode-production.md}).
+\end{sloppypar}
+
+\section{Confirmation sur le jeu de test}
+
+Conformément au protocole (chapitre~\ref{chap:methodologie}), la méthode \url{llm_rag_fewshot/gpt-oss-120b}
+a été exécutée une seule fois sur le jeu \texttt{test}, avec le seuil figé à 85 (choisi sur \texttt{dev}).
+Résultat réel (\texttt{etics evaluate -{}-split test -{}-confirm-test}, \url{data/evaluation/test/methodes.csv}) :
+
+\begin{table}[H]
+  \centering
+  \caption{Confirmation sur le jeu de test (20/20 documents, 274 appels LLM).}
+  \label{tab:resultats-test}
+  \begin{tabular}{lcccc}
+    \toprule
+    Précision & Rappel & F1 & Exactitude & ROC-AUC \\
+    \midrule
+    1.00~[1.00\,;\,1.00] & 0.40~[0.10\,;\,0.70] & 0.57~[0.22\,;\,0.82] & 0.70 & 0.91~[0.75\,;\,1.00] \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Matrice de confusion : VP~=~4, FP~=~0, FN~=~6, VN~=~10. Témoin trivial (M13) : exactitude~=~0.59.
+
+Le F1 confirmé sur \texttt{test} (0.57) est nettement inférieur à celui observé sur \texttt{dev} pour la même
+méthode (0.75) : avec seulement 20 documents par split, les intervalles de confiance à 95~\% sont larges
+(rappel~: [0.10\,;\,0.70]) et se recouvrent partiellement, ce qui limite la portée de cette différence sans
+échantillon plus grand. La précision reste parfaite (aucun faux positif) mais au prix d'un rappel faible : la
+méthode retenue est prudente, elle ne signale un document \texttt{toxique} que lorsqu'elle en est très sûre.
+
+Dix documents du jeu \texttt{test}, classés \texttt{non\_toxique}, portent au moins une clause signalée par la
+méthode et sont à relire en priorité (\url{data/evaluation/test/signalees_non_toxique.csv}, identifiants~:
+24, 27, 32, 38, 48, 56, 68, 72, 73, 78). Aucun des 6 faux négatifs n'a un score nul (aucune ligne dans
+\texttt{faux\_negatifs.csv}~: par définition ce fichier ne liste que les documents \texttt{toxique} dont
+\emph{aucune} clause n'a été signalée) --- la méthode a donc détecté un signal sur chacun des 6 documents
+toxiques manqués, insuffisant pour franchir le seuil~85.
+
+\section{Méthode retenue}
+
+\begin{sloppypar}
+La méthode confirmée en production est \url{llm_rag_fewshot/gpt-oss-120b} (prompt \texttt{detection\_v1}),
+seuil~85. Chaque verdict juridique qu'elle produit est appuyé par des articles du Code du travail effectivement
+cités et vérifiés par le code (chapitre~\ref{chap:methodologie}), ce qui la distingue des méthodes sans RAG même
+à F1 égal ou supérieur sur \texttt{dev}.
+\end{sloppypar}
+
+\section{Script de démonstration}
+
+Le script \texttt{make demo} exécute le pipeline complet (ingestion, extraction, détection, évaluation) sur un
+corpus synthétique, dans une base dédiée, avec un moteur LLM factice (\texttt{LLM\_BACKEND=stub}) ne nécessitant
+aucune clé d'API. Il permet à un tiers de reproduire la démonstration sans accès aux données réelles ni aux
+services externes.

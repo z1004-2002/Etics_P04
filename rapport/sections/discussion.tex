@@ -1,0 +1,35 @@
+\chapter{Discussion}
+\label{chap:discussion}
+
+\section{Limites}
+
+\begin{sloppypar}
+\begin{itemize}[leftmargin=1.5em]
+  \item La vérité terrain reste une étiquette de \emph{document}, pas de clause : le système ne peut donc pas être
+    évalué, au sens strict, sur sa capacité à identifier \emph{quelle} clause précise rend un document toxique.
+  \item Le prompt d'extraction (\texttt{extraction\_v2}) doit encore être affiné après une première mesure
+    d'exactitude par champ sur un échantillon vérifié manuellement.
+  \item Les valeurs de référence légales (SMIC, durées maximales) ne sont fiables que si elles sont tenues à jour
+    avec leur période de validité et leur source officielle.
+  \item Les jeux \texttt{dev} et \texttt{test} ne comptent que 20 documents chacun : les intervalles de confiance
+    à 95~\% des métriques confirmées (chapitre~\ref{chap:experimentation}) sont en conséquence larges, et le rappel
+    de 0,40 obtenu par la méthode retenue (6 documents toxiques sur 10 manqués, mais aucun à score nul) reste la
+    limite la plus concrète du système à ce stade.
+  \item Plusieurs seuils ne sont pas encore calibrés par l'équipe (\url{NEAR_DUPLICATE_THRESHOLD},
+    \url{SHORTCUT_MAX_ACCURACY}), et deux règles de niveau~1 restent désactivées faute de valeur sourcée
+    (durée maximale de période d'essai et de non-concurrence, \url{config/detection.yaml}).
+\end{itemize}
+\end{sloppypar}
+
+\section{Risques éthiques du système lui-même}
+
+Le projet porte sur l'éthique des contrats, mais le système qui les analyse soulève ses propres questions : un
+verdict automatique de toxicité ne doit jamais se substituer à un avis juridique, le LLM ne décide jamais seul
+d'un statut de chiffrage ou du texte d'une clause, et toute donnée personnelle du salarié est anonymisée avant
+d'être transmise à un service externe.
+
+\section{Pistes d'amélioration}
+
+La liste complète, sourcée fichier par fichier, est tenue dans \url{docs/ameliorations_futures.md}. Les deux
+priorités les plus directes : élargir le corpus réel pour resserrer les intervalles de confiance, et calibrer les
+seuils aujourd'hui laissés à leur valeur par défaut plutôt que devinés.

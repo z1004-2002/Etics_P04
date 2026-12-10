@@ -1,0 +1,67 @@
+\chapter{Méthodologie}
+\label{chap:methodologie}
+
+\section{Architecture logicielle}
+
+Le code suit une architecture en couches (\emph{Clean Architecture}) : le domaine (\texttt{domain}) ne dépend
+d'aucune bibliothèque externe ; la couche applicative (\texttt{application}) définit les cas d'usage et les ports
+sous forme de \texttt{Protocol} ; l'infrastructure (\texttt{infrastructure}) fournit les adaptateurs concrets
+(PostgreSQL, extraction de fichiers, Groq, Chroma, scikit-learn) ; les interfaces (CLI Typer, API FastAPI)
+n'accèdent à l'infrastructure que via un conteneur d'injection (\texttt{container.py}). Cette règle est vérifiée
+automatiquement par \texttt{import-linter} à chaque exécution de \texttt{make check}. Le front (pages statiques
+HTML/JS, sans étape de build) est hors de ce cœur applicatif et ne communique qu'avec l'API.
+
+\section{Pipeline de traitement}
+
+\`A partir d'un contrat au format PDF, DOCX ou TXT, le pipeline enchaîne : extraction du texte (par lots de pages
+pour borner la mémoire, y compris sur des PDF de plusieurs milliers de pages), anonymisation du salarié avant tout
+envoi à un service externe, segmentation en clauses, extraction structurée par LLM (jamais de calcul ni de
+décision de statut par le modèle --- ces responsabilités restent dans le code), contrôle de qualité, puis
+chargement transactionnel dans une base PostgreSQL. Chaque document reçoit une étiquette de vérité terrain
+(\texttt{toxique} / \texttt{non\_toxique}) déduite du dossier source, jamais devinée.
+
+\section{Données}
+
+Les contrats sont répartis en jeux d'entraînement, de validation et de test, par document, stratifiés par
+étiquette et groupés par quasi-doublons (deux documents très similaires ne peuvent pas se retrouver dans des
+jeux différents). Aucun exemple \emph{few-shot} n'est jamais tiré des jeux \texttt{dev} ou \texttt{test}. Un
+référentiel juridique réel (1~006 articles des Livres~I et~II du Code du travail) est chargé et indexé pour la
+recherche augmentée.
+
+\section{Méthodes de détection comparées}
+
+Plusieurs méthodes sont comparées sur les mêmes clauses, avec les mêmes métriques, deux d'entre elles étant
+déclinées sur deux modèles Groq (\texttt{gpt-oss-120b} et \texttt{gpt-oss-20b}) :
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{règles} --- un classifieur de référence très simple (longueur, origine, type de contrat), utilisé
+    aussi pour détecter une éventuelle fuite de style entre les dossiers du jeu de données ;
+  \item \textbf{embeddings\_ml} --- apprentissage classique sur des représentations vectorielles des clauses ;
+  \item \textbf{llm\_zero} --- LLM sans exemple ;
+  \item \textbf{llm\_fewshot} --- LLM avec exemples tirés du jeu d'entraînement uniquement ;
+  \item \textbf{llm\_rag} --- LLM avec recherche augmentée dans le référentiel juridique ;
+  \item \textbf{llm\_rag\_fewshot} --- combinaison des deux approches précédentes.
+\end{itemize}
+
+\section{Protocole d'évaluation}
+
+La vérité terrain est toujours l'étiquette du \emph{document} (jamais une étiquette de clause) ; aucune métrique
+de justesse n'est donc calculée au niveau clause. Les scores (précision, rappel, F1) sont accompagnés d'un
+intervalle de confiance à 95~\% obtenu par ré-échantillonnage (\emph{bootstrap}), et chaque appel au LLM est
+journalisé (jetons consommés) afin de respecter des plafonds de sobriété (\texttt{LLM\_MAX\_CALLS\_PER\_RUN},
+\texttt{LLM\_TOKEN\_BUDGET}).
+
+Pour ne jamais choisir une méthode en fonction du jeu de test --- ce qui biaiserait l'évaluation finale --- le
+protocole se déroule en deux temps strictement séparés : toutes les méthodes et tous les modèles sont comparés
+sur le jeu \texttt{dev} (\texttt{etics evaluate -{}-split dev}), avec un seuil de décision choisi, pour chacun,
+comme le rappel maximal sous une précision minimale fixée (\texttt{EVALUATION\_MIN\_PRECISION}) ; une seule
+méthode est ensuite retenue et exécutée, une seule fois, sur le jeu \texttt{test}
+(\texttt{etics evaluate -{}-split test -{}-confirm-test}), avec le seuil figé sur \texttt{dev}. Le jeu de test n'est
+donc jamais utilisé pour comparer ou ajuster les méthodes entre elles.
+
+\section{Qualité des données}
+
+Six dimensions issues de la littérature (Wang et Strong, 1996~; ISO/IEC~25012) sont mesurées sur les données
+extraites : complétude, exactitude, validité, cohérence, unicité et traçabilité. Chaque contrôle de qualité
+(\texttt{controle\_qualite}) référence l'entité contrôlée --- document, clause ou contrat --- sans contrainte de
+clé étrangère stricte, puisqu'une même ligne peut porter sur l'un ou l'autre de ces trois types d'entités.

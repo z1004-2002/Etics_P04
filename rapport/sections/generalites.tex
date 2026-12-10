@@ -1,0 +1,54 @@
+\chapter{Généralités}
+\label{chap:generalites}
+
+\section{Un contrat peut être légal sans être éthique}
+
+Un contrat de travail peut respecter à la lettre le droit du travail tout en étant critiquable sur le plan éthique :
+pouvoir de négociation très inégal entre l'employeur et le salarié, clauses longues et techniques que peu de
+signataires comprennent réellement, ou encore clauses déséquilibrées qui profitent d'une situation de précarité
+(premier emploi, période d'essai, situation financière fragile). La distinction entre \emph{légalité} et
+\emph{éthique} est donc centrale au projet : la loi fixe un plancher, pas un plafond, et une clause peut être
+licite tout en restant disproportionnée pour le salarié.
+
+\section{Qu'est-ce qu'une clause toxique ?}
+
+Le projet retient la définition opérationnelle suivante : \emph{est toxique toute clause d'un contrat de travail
+qui, par son contenu ou sa rédaction, fait peser sur le salarié une charge ou un risque durablement
+disproportionné, qu'elle soit illégale ou simplement injuste.} Trois niveaux sont distingués :
+
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Saine} --- licite et équilibrée (ex. mobilité limitée à une zone précise, objectifs écrits et
+    réalistes) ; aucun recours nécessaire.
+  \item \textbf{Toxique moralement} --- licite mais injuste, floue ou pesante (ex. « disponibilité selon les
+    besoins du service », « toutes tâches confiées ») ; à négocier avant signature.
+  \item \textbf{Toxique juridiquement} --- illicite ou manifestement disproportionnée (ex. renonciation aux
+    heures supplémentaires, amende contractuelle, clause de célibat) ; nulle de plein droit, recours possible
+    devant le conseil de prud'hommes.
+\end{itemize}
+
+% TODO : reprendre ici, si l'encadrant le demande, les signaux d'alerte identifiés dans la présentation initiale
+% (asymétrie, proportionnalité, flou, vie personnelle, pression, transparence, expression).
+
+\section{LLM, agent, chatbot, RAG}
+
+Le projet mobilise plusieurs briques d'intelligence artificielle dont il est utile de distinguer les rôles.
+
+\textbf{LLM} (\emph{Large Language Model}) : un modèle de langage de grande taille, entraîné sur de grands volumes
+de texte, capable de comprendre et de générer du langage naturel. Dans ETICS, un LLM lit le texte d'une clause et
+produit une évaluation structurée (type de toxicité, niveau, justification), sans jamais réécrire ni inventer le
+texte de la clause elle-même.
+
+\textbf{Agent} : une entité qui enchaîne plusieurs tâches de façon autonome (lecture, extraction, structuration,
+contrôle qualité) en s'appuyant sur un ou plusieurs LLM. Le pipeline d'ingestion d'ETICS fonctionne comme un tel
+agent déterministe : chaque étape est testée indépendamment et le LLM n'intervient que là où le cahier des
+charges l'autorise explicitement.
+
+\textbf{Chatbot} : une interface conversationnelle, ici l'assistant du module M19, qui permet d'interroger la base
+de clauses et le référentiel juridique en langage naturel, sans enchaîner de tâches complexes par lui-même.
+
+\textbf{RAG} (\emph{Retrieval-Augmented Generation}) : une méthode qui va chercher, avant de générer une réponse,
+les passages pertinents dans un corpus indexé --- ici le Code du travail --- afin que chaque verdict de toxicité
+juridique puisse être justifié par des articles réellement cités plutôt que par une connaissance implicite et
+invérifiable du modèle.
+
+% TODO : citer ici, si nécessaire, la fiche de sujet fournie par l'encadrant (cf. bibliographie).
